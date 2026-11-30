@@ -1,3 +1,4 @@
+export { defaultFetch } from "./common";
 export type { AccessToken, AccessTokenOptions, Credentials } from "./credentials";
 export { InferenceClient } from "./inference";
 export type { InferenceClientOptions } from "./inference";

@@ -1,8 +1,8 @@
+import { applyUserAgentHeader, defaultFetch } from "./common";
 import type { AccessToken, AccessTokenOptions, Credentials } from "./credentials";
 import { ManagementClient } from "./management";
 import { ApiClient, ResponseError, type TokenExchangeResponse } from "./managementapi";
 import { TokenCache, type Token } from "./tokenauth";
-import { applyUserAgentHeader } from "./userAgent";
 
 // The token exchange takes an RFC 8693 request naming the trust rule as its audience.
 const TOKEN_EXCHANGE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange";
@@ -53,10 +53,10 @@ export interface WorkloadIdentityCredentialsOptions {
   baseUrlOverride?: string;
 
   /**
-   * Custom fetch implementation for the exchange. Defaults to
-   * globalThis.fetch. The exchange asks not to follow redirects, since its
-   * body carries the identity token, so a custom fetch should honor
-   * `redirect: "manual"`.
+   * Custom fetch implementation for the exchange. Defaults to defaultFetch,
+   * which does not follow redirects. The exchange asks not to follow
+   * redirects, since its body carries the identity token, so a custom fetch
+   * should honor `redirect: "manual"`.
    */
   fetch?: typeof fetch;
 
@@ -129,8 +129,7 @@ export class WorkloadIdentityCredentials implements Credentials {
     );
     this.#baseUrl = baseUrl;
     const customFetch = options.fetch;
-    // Resolved per call so a fetch replaced after construction is still used.
-    this.#fetch = customFetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.#fetch = customFetch ?? defaultFetch;
     this.#cache = new TokenCache({
       mint: (signal) => this.#exchange(signal),
       refreshLeewayMs,
