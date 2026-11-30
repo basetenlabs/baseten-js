@@ -1,4 +1,4 @@
-import { applyUserAgentHeader } from "./common";
+import { applyUserAgentHeader, defaultFetch } from "./common";
 import type { AccessToken, AccessTokenOptions, Credentials } from "./credentials";
 import { ManagementClient } from "./management";
 import { ApiClient, ResponseError, type TokenExchangeResponse } from "./managementapi";
@@ -53,10 +53,10 @@ export interface WorkloadIdentityCredentialsOptions {
   baseUrlOverride?: string;
 
   /**
-   * Custom fetch implementation for the exchange. Defaults to
-   * globalThis.fetch. The exchange asks not to follow redirects, since its
-   * body carries the identity token, so a custom fetch should honor
-   * `redirect: "manual"`.
+   * Custom fetch implementation for the exchange. Defaults to defaultFetch,
+   * which does not follow redirects. The exchange asks not to follow
+   * redirects, since its body carries the identity token, so a custom fetch
+   * should honor `redirect: "manual"`.
    */
   fetch?: typeof fetch;
 
@@ -129,8 +129,7 @@ export class WorkloadIdentityCredentials implements Credentials {
     );
     this.#baseUrl = baseUrl;
     const customFetch = options.fetch;
-    // Resolved per call so a fetch replaced after construction is still used.
-    this.#fetch = customFetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.#fetch = customFetch ?? defaultFetch;
     this.#cache = new TokenCache({
       mint: (signal) => this.#exchange(signal),
       refreshLeewayMs,

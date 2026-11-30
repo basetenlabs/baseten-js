@@ -1,4 +1,4 @@
-import { applyUserAgentHeader } from "./common";
+import { applyUserAgentHeader, defaultFetch } from "./common";
 import { requestHeaders, withBearer } from "./tokenauth";
 
 /** A short-lived Baseten access token, sent as "Authorization: Bearer <token>". */
@@ -51,8 +51,7 @@ export function authenticatedTransport(
   }
   applyUserAgentHeader(headers);
   if (options.credentials === undefined) return { headers, fetch: options.fetch };
-  // Resolved per call so a fetch replaced after construction is still used.
-  const base = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const base = options.fetch ?? defaultFetch;
   return { headers, fetch: bearerAuthFetch(base, options.credentials, baseUrl) };
 }
 
