@@ -2,6 +2,8 @@
 
 import { defaultFetch } from "../common";
 import type {
+  AccessTrustRule,
+  AccessTrustRules,
   ActivateResponse,
   ApiKey,
   ApiKeyTombstone,
@@ -16,6 +18,7 @@ import type {
   Chains,
   CleanupImagesParams,
   CleanupSandboxImagesResponse,
+  CreateAccessTrustRuleRequest,
   CreateApiKeyForGroupRequest,
   CreateApiKeyForGroupResponse,
   CreateApiKeyRequest,
@@ -30,6 +33,7 @@ import type {
   CreateGridRouteRequest,
   CreateGridTokenRequest,
   CreateGroupRequest,
+  CreateIdentityProviderRequest,
   CreateLibraryListingRequest,
   CreateLibraryListingVersionRequest,
   CreateLlmModelRequest,
@@ -50,6 +54,7 @@ import type {
   CreateSandboxRequest,
   CreateSandboxVolumeParams,
   CreateSandboxVolumeRequest,
+  CreateServiceAccountRequest,
   CreateTokenRequest,
   CreateTrainingJobRequest,
   CreateTrainingJobResponse,
@@ -64,6 +69,7 @@ import type {
   DeactivateResponse,
   DeleteImageParams,
   DeleteImageTagParams,
+  DeleteLoopsRunResponse,
   DeleteSandboxParams,
   DeleteSandboxPreviewParams,
   DeleteSandboxPreviewTokenParams,
@@ -74,10 +80,15 @@ import type {
   DeleteVolumeTagResponse,
   DeleteVolumeVersionRequest,
   DeleteVolumeVersionResponse,
+  DeletedAccessTrustRule,
+  DeletedIdentityProvider,
+  DeletedServiceAccount,
   DeployLoopsCheckpointRequest,
   DeployLoopsCheckpointResponse,
   Deployment,
   DeploymentConfigResponse,
+  DeploymentReplica,
+  DeploymentReplicas,
   DeploymentTombstone,
   Deployments,
   DownloadDeploymentResponse,
@@ -93,6 +104,8 @@ import type {
   ExploreMetadataResponse,
   GatewayEventsResponse,
   GatewayKeyInfo,
+  GetAccessIdentityProvidersParams,
+  GetAccessTrustRulesParams,
   GetApiKeysParams,
   GetAuditLogsParams,
   GetAuthCodesResponse,
@@ -107,7 +120,6 @@ import type {
   GetDeploymentPatchesStateResponse,
   GetExploreMetadataParams,
   GetGatewayEventsParams,
-  GetGridClassifiersParams,
   GetGridConnectionsParams,
   GetGridMachineUsersParams,
   GetGridRouteClassifiersParams,
@@ -145,10 +157,12 @@ import type {
   GetModelsDeploymentsLogsParams,
   GetModelsDeploymentsMetricsParams,
   GetModelsDeploymentsParams,
+  GetModelsDeploymentsReplicasParams,
   GetModelsDeploymentsStartupsParams,
   GetModelsDeploymentsStartupsSummaryParams,
   GetModelsEnvironmentsLogsParams,
   GetModelsEnvironmentsMetricsParams,
+  GetModelsEnvironmentsReplicasParams,
   GetModelsEnvironmentsStartupsParams,
   GetModelsEnvironmentsStartupsSummaryParams,
   GetModelsParams,
@@ -158,6 +172,7 @@ import type {
   GetSandboxParams,
   GetSandboxPreviewParams,
   GetSandboxVolumeParams,
+  GetServiceAccountsParams,
   GetTeamsLoopsRunsParams,
   GetTeamsLoopsSamplersParams,
   GetTeamsModelsParams,
@@ -180,8 +195,6 @@ import type {
   GetVolumesParams,
   GetVolumesSyncsParams,
   GetVolumesVersionsParams,
-  GridClassifier,
-  GridClassifiersResponse,
   GridConnection,
   GridConnectionTombstone,
   GridConnectionsResponse,
@@ -200,6 +213,8 @@ import type {
   GridToken,
   Group,
   GroupsResponse,
+  IdentityProvider,
+  IdentityProviders,
   InstanceTypePrices,
   InstanceTypes,
   KeysForGroupResponse,
@@ -233,8 +248,10 @@ import type {
   ListVolumeVersionsResponse,
   ListVolumesResponse,
   LlmModelHandle,
+  LoopsCheckpoint,
   LoopsCheckpointFilesResponse,
   LoopsCheckpointSourceResponse,
+  LoopsCheckpointTombstone,
   LoopsDebugArchiveFilesResponse,
   Model,
   ModelApIsResponse,
@@ -252,6 +269,7 @@ import type {
   PatchTeamTrainingGpuCapacityResponse,
   PatchVolumeRequest,
   PatchVolumeResponse,
+  PredefinedIdentityProviders,
   PrepareModelUploadRequest,
   PrepareModelUploadResponse,
   PromoteRequest,
@@ -281,6 +299,9 @@ import type {
   Secret,
   SecretTombstone,
   Secrets,
+  ServiceAccount,
+  ServiceAccounts,
+  SetLoopsCheckpointTtlRequest,
   SetVolumeTagRequest,
   SetVolumeTagResponse,
   SignSshCertificateRequest,
@@ -296,9 +317,12 @@ import type {
   Teams,
   TerminateReplicaResponse,
   Token,
+  TokenExchangeRequest,
+  TokenExchangeResponse,
   ToolCallUsageResponse,
   TrainingJobTombstone,
   TrainingProjectTombstone,
+  UpdateAccessTrustRuleRequest,
   UpdateAutoscalingSettings,
   UpdateAutoscalingSettingsResponse,
   UpdateChainEnvironmentRequest,
@@ -317,9 +341,11 @@ import type {
   UpdateGridTeamSettingsRequest,
   UpdateGridUserSettingsRequest,
   UpdateGroupRequest,
+  UpdateIdentityProviderRequest,
   UpdateLibraryListingRequest,
   UpdateLibraryListingVersionRequest,
   UpdateModelRequest,
+  UpdateOrganizationRequest,
   UpdateRequestBackpressureSettings,
   UpdateSandboxParams,
   UpdateSandboxPreviewParams,
@@ -327,6 +353,7 @@ import type {
   UpdateSandboxRequest,
   UpdateSandboxVolumeParams,
   UpdateSandboxVolumeRequest,
+  UpdateServiceAccountRequest,
   UpdateTrainingJobRequest,
   UpdateTrainingJobResponse,
   UpsertSecretRequest,
@@ -337,6 +364,9 @@ import type {
   UsersResponse,
   ValidateLoopsCheckpointRequest,
   ValidateLoopsCheckpointResponse,
+  Verification,
+  VerifyAccessTrustRuleRequest,
+  VerifyIdentityProviderRequest,
   Volume,
   VolumeSync,
   VolumeSyncs,
@@ -462,6 +492,32 @@ export class ApiClient {
       query: params.params ?? null,
       body: params.request,
       successCodes: [201],
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes an identity provider */
+  async deleteAccessIdentityProviders(params: {
+    identity_provider_id: string;
+  }): Promise<DeletedIdentityProvider> {
+    return this._doJson<DeletedIdentityProvider>({
+      method: "DELETE",
+      pathFmt: "/v1/access/identity_providers/{}",
+      pathArgs: [params.identity_provider_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a trust rule */
+  async deleteAccessTrustRules(params: { trust_rule_id: string }): Promise<DeletedAccessTrustRule> {
+    return this._doJson<DeletedAccessTrustRule>({
+      method: "DELETE",
+      pathFmt: "/v1/access/trust_rules/{}",
+      pathArgs: [params.trust_rule_id],
+      query: null,
+      body: null,
       errorCodes: null,
     });
   }
@@ -630,6 +686,32 @@ export class ApiClient {
     });
   }
 
+  /** Deletes a Loops checkpoint */
+  async deleteLoopsCheckpoints(params: {
+    checkpoint_id: string;
+  }): Promise<LoopsCheckpointTombstone> {
+    return this._doJson<LoopsCheckpointTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/loops/checkpoints/{}",
+      pathArgs: [params.checkpoint_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a Loops run */
+  async deleteLoopsRuns(params: { run_id: string }): Promise<DeleteLoopsRunResponse> {
+    return this._doJson<DeleteLoopsRunResponse>({
+      method: "DELETE",
+      pathFmt: "/v1/loops/runs/{}",
+      pathArgs: [params.run_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Deletes a model by ID */
   async deleteModels(params: { model_id: string }): Promise<ModelTombstone> {
     return this._doJson<ModelTombstone>({
@@ -682,6 +764,22 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/models/{}/environments/{}",
       pathArgs: [params.model_id, params.env_name],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Terminates a replica in an environment */
+  async deleteModelsEnvironmentsReplicas(params: {
+    model_id: string;
+    env_name: string;
+    replica_id: string;
+  }): Promise<TerminateReplicaResponse> {
+    return this._doJson<TerminateReplicaResponse>({
+      method: "DELETE",
+      pathFmt: "/v1/models/{}/environments/{}/replicas/{}",
+      pathArgs: [params.model_id, params.env_name, params.replica_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -760,6 +858,20 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/secrets/{}",
       pathArgs: [params.secret_name],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a service account */
+  async deleteServiceAccounts(params: {
+    service_account_id: string;
+  }): Promise<DeletedServiceAccount> {
+    return this._doJson<DeletedServiceAccount>({
+      method: "DELETE",
+      pathFmt: "/v1/service_accounts/{}",
+      pathArgs: [params.service_account_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -856,6 +968,74 @@ export class ApiClient {
       pathArgs: [params.volume_namespace, params.volume_name, params.volume_version],
       query: null,
       body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists identity providers */
+  async getAccessIdentityProviders(params?: {
+    params?: GetAccessIdentityProvidersParams;
+  }): Promise<IdentityProviders> {
+    return this._doJson<IdentityProviders>({
+      method: "GET",
+      pathFmt: "/v1/access/identity_providers",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets an identity provider */
+  async getAccessIdentityProvidersIdentityProviderId(params: {
+    identity_provider_id: string;
+  }): Promise<IdentityProvider> {
+    return this._doJson<IdentityProvider>({
+      method: "GET",
+      pathFmt: "/v1/access/identity_providers/{}",
+      pathArgs: [params.identity_provider_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists predefined identity providers */
+  async getAccessPredefinedIdentityProviders(): Promise<PredefinedIdentityProviders> {
+    return this._doJson<PredefinedIdentityProviders>({
+      method: "GET",
+      pathFmt: "/v1/access/predefined_identity_providers",
+      pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists trust rules */
+  async getAccessTrustRules(params?: {
+    params?: GetAccessTrustRulesParams;
+  }): Promise<AccessTrustRules> {
+    return this._doJson<AccessTrustRules>({
+      method: "GET",
+      pathFmt: "/v1/access/trust_rules",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a trust rule */
+  async getAccessTrustRulesTrustRuleId(params: {
+    trust_rule_id: string;
+  }): Promise<AccessTrustRule> {
+    return this._doJson<AccessTrustRule>({
+      method: "GET",
+      pathFmt: "/v1/access/trust_rules/{}",
+      pathArgs: [params.trust_rule_id],
+      query: null,
+      body: null,
       errorCodes: null,
     });
   }
@@ -1181,32 +1361,6 @@ export class ApiClient {
       method: "GET",
       pathFmt: "/v1/gateway/groups/{}",
       pathArgs: [params.group_id],
-      query: null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Lists classifiers available for intelligent routes */
-  async getGridClassifiers(params?: {
-    params?: GetGridClassifiersParams;
-  }): Promise<GridClassifiersResponse> {
-    return this._doJson<GridClassifiersResponse>({
-      method: "GET",
-      pathFmt: "/v1/grid/classifiers",
-      pathArgs: [],
-      query: params?.params ?? null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Gets a classifier available for intelligent routes */
-  async getGridClassifiersClassifierId(params: { classifier_id: string }): Promise<GridClassifier> {
-    return this._doJson<GridClassifier>({
-      method: "GET",
-      pathFmt: "/v1/grid/classifiers/{}",
-      pathArgs: [params.classifier_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -1900,6 +2054,38 @@ export class ApiClient {
     });
   }
 
+  /** Lists replicas for a deployment */
+  async getModelsDeploymentsReplicas(params: {
+    model_id: string;
+    deployment_id: string;
+    params?: GetModelsDeploymentsReplicasParams;
+  }): Promise<DeploymentReplicas> {
+    return this._doJson<DeploymentReplicas>({
+      method: "GET",
+      pathFmt: "/v1/models/{}/deployments/{}/replicas",
+      pathArgs: [params.model_id, params.deployment_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a replica in a deployment */
+  async getModelsDeploymentsReplicasReplicaId(params: {
+    model_id: string;
+    deployment_id: string;
+    replica_id: string;
+  }): Promise<DeploymentReplica> {
+    return this._doJson<DeploymentReplica>({
+      method: "GET",
+      pathFmt: "/v1/models/{}/deployments/{}/replicas/{}",
+      pathArgs: [params.model_id, params.deployment_id, params.replica_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Lists the startups of a model deployment */
   async getModelsDeploymentsStartups(params: {
     model_id: string;
@@ -1986,6 +2172,38 @@ export class ApiClient {
       pathFmt: "/v1/models/{}/environments/{}/metrics",
       pathArgs: [params.model_id, params.env_name],
       query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists replicas for an environment */
+  async getModelsEnvironmentsReplicas(params: {
+    model_id: string;
+    env_name: string;
+    params?: GetModelsEnvironmentsReplicasParams;
+  }): Promise<DeploymentReplicas> {
+    return this._doJson<DeploymentReplicas>({
+      method: "GET",
+      pathFmt: "/v1/models/{}/environments/{}/replicas",
+      pathArgs: [params.model_id, params.env_name],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a replica in an environment */
+  async getModelsEnvironmentsReplicasReplicaId(params: {
+    model_id: string;
+    env_name: string;
+    replica_id: string;
+  }): Promise<DeploymentReplica> {
+    return this._doJson<DeploymentReplica>({
+      method: "GET",
+      pathFmt: "/v1/models/{}/environments/{}/replicas/{}",
+      pathArgs: [params.model_id, params.env_name, params.replica_id],
+      query: null,
       body: null,
       errorCodes: null,
     });
@@ -2150,6 +2368,34 @@ export class ApiClient {
       method: "GET",
       pathFmt: "/v1/secrets",
       pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists service accounts */
+  async getServiceAccounts(params?: {
+    params?: GetServiceAccountsParams;
+  }): Promise<ServiceAccounts> {
+    return this._doJson<ServiceAccounts>({
+      method: "GET",
+      pathFmt: "/v1/service_accounts",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a service account */
+  async getServiceAccountsServiceAccountId(params: {
+    service_account_id: string;
+  }): Promise<ServiceAccount> {
+    return this._doJson<ServiceAccount>({
+      method: "GET",
+      pathFmt: "/v1/service_accounts/{}",
+      pathArgs: [params.service_account_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -2695,6 +2941,36 @@ export class ApiClient {
     });
   }
 
+  /** Updates an identity provider */
+  async patchAccessIdentityProviders(params: {
+    identity_provider_id: string;
+    request: UpdateIdentityProviderRequest;
+  }): Promise<IdentityProvider> {
+    return this._doJson<IdentityProvider>({
+      method: "PATCH",
+      pathFmt: "/v1/access/identity_providers/{}",
+      pathArgs: [params.identity_provider_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Updates a trust rule */
+  async patchAccessTrustRules(params: {
+    trust_rule_id: string;
+    request: UpdateAccessTrustRuleRequest;
+  }): Promise<AccessTrustRule> {
+    return this._doJson<AccessTrustRule>({
+      method: "PATCH",
+      pathFmt: "/v1/access/trust_rules/{}",
+      pathArgs: [params.trust_rule_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Updates a chain environment's settings */
   async patchChainsEnvironments(params: {
     chain_id: string;
@@ -2997,6 +3273,35 @@ export class ApiClient {
     });
   }
 
+  /** Updates the authenticated organization */
+  async patchOrganizationsMe(params: {
+    request: UpdateOrganizationRequest;
+  }): Promise<OrganizationInfo> {
+    return this._doJson<OrganizationInfo>({
+      method: "PATCH",
+      pathFmt: "/v1/organizations/me",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Updates a service account */
+  async patchServiceAccounts(params: {
+    service_account_id: string;
+    request: UpdateServiceAccountRequest;
+  }): Promise<ServiceAccount> {
+    return this._doJson<ServiceAccount>({
+      method: "PATCH",
+      pathFmt: "/v1/service_accounts/{}",
+      pathArgs: [params.service_account_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Updates an environment group's restriction settings */
   async patchTeamsEnvironmentGroups(params: {
     team_id: string;
@@ -3013,7 +3318,7 @@ export class ApiClient {
     });
   }
 
-  /** Sets a team's training GPU capacity */
+  /** Sets a team's training GPU quota */
   async patchTrainingCapacity(params: {
     request: PatchTeamTrainingGpuCapacityRequest;
   }): Promise<PatchTeamTrainingGpuCapacityResponse> {
@@ -3076,11 +3381,79 @@ export class ApiClient {
     });
   }
 
+  /** Adds an identity provider */
+  async postAccessIdentityProviders(params: {
+    request: CreateIdentityProviderRequest;
+  }): Promise<IdentityProvider> {
+    return this._doJson<IdentityProvider>({
+      method: "POST",
+      pathFmt: "/v1/access/identity_providers",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Checks an identity provider before adding it */
+  async postAccessIdentityProvidersVerify(params: {
+    request: VerifyIdentityProviderRequest;
+  }): Promise<Verification> {
+    return this._doJson<Verification>({
+      method: "POST",
+      pathFmt: "/v1/access/identity_providers/verify",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Creates a trust rule */
+  async postAccessTrustRules(params: {
+    request: CreateAccessTrustRuleRequest;
+  }): Promise<AccessTrustRule> {
+    return this._doJson<AccessTrustRule>({
+      method: "POST",
+      pathFmt: "/v1/access/trust_rules",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Checks a trust rule's condition and audience */
+  async postAccessTrustRulesVerify(params: {
+    request: VerifyAccessTrustRuleRequest;
+  }): Promise<Verification> {
+    return this._doJson<Verification>({
+      method: "POST",
+      pathFmt: "/v1/access/trust_rules/verify",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Creates an API key */
   async postApiKeys(params: { request: CreateApiKeyRequest }): Promise<ApiKey> {
     return this._doJson<ApiKey>({
       method: "POST",
       pathFmt: "/v1/api_keys",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Exchanges an identity provider's JWT for an access token */
+  async postAuthToken(params: { request: TokenExchangeRequest }): Promise<TokenExchangeResponse> {
+    return this._doJson<TokenExchangeResponse>({
+      method: "POST",
+      pathFmt: "/v1/auth/token",
       pathArgs: [],
       query: null,
       body: params.request,
@@ -3875,6 +4248,20 @@ export class ApiClient {
     });
   }
 
+  /** Creates a service account */
+  async postServiceAccounts(params: {
+    request: CreateServiceAccountRequest;
+  }): Promise<ServiceAccount> {
+    return this._doJson<ServiceAccount>({
+      method: "POST",
+      pathFmt: "/v1/service_accounts",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Creates a team API key */
   async postTeamsApiKeys(params: {
     team_id: string;
@@ -4224,6 +4611,21 @@ export class ApiClient {
       query: params.params ?? null,
       body: params.request,
       successCodes: [202],
+      errorCodes: null,
+    });
+  }
+
+  /** Sets a Loops checkpoint's TTL */
+  async putLoopsCheckpointsTtl(params: {
+    checkpoint_id: string;
+    request: SetLoopsCheckpointTtlRequest;
+  }): Promise<LoopsCheckpoint> {
+    return this._doJson<LoopsCheckpoint>({
+      method: "PUT",
+      pathFmt: "/v1/loops/checkpoints/{}/ttl",
+      pathArgs: [params.checkpoint_id],
+      query: null,
+      body: params.request,
       errorCodes: null,
     });
   }
