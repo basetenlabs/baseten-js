@@ -1,5 +1,15 @@
-export { defaultFetch } from "./common";
+export { defaultFetch, type CallOptions } from "./common";
 export type { AccessToken, AccessTokenOptions, Credentials } from "./credentials";
+export {
+  DriveClient,
+  type DriveCreateRequest,
+  type DriveDeleteRequest,
+  type DriveGetInfoRequest,
+  type DriveInfo,
+  type DriveListRequest,
+  type DriveStatus,
+  type DriveUpdateRequest,
+} from "./drive";
 export { InferenceClient } from "./inference";
 export type { InferenceClientOptions } from "./inference";
 export { ManagementClient } from "./management";

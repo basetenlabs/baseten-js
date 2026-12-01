@@ -1,5 +1,7 @@
 import { ApiClient } from "./managementapi";
+import { defaultFetch } from "./common";
 import { authenticatedTransport, type Credentials } from "./credentials";
+import { DriveClient } from "./drive";
 
 /** Options for {@link ManagementClient}. */
 export interface ManagementClientOptions {
@@ -35,6 +37,9 @@ export interface ManagementClientOptions {
 export class ManagementClient {
   private readonly _options: ManagementClientOptions;
   private readonly _api: ApiClient;
+  private readonly _baseUrl: string;
+  private readonly _transport: { headers: Record<string, string>; fetch?: typeof fetch };
+  private _drives?: DriveClient;
 
   /** Return the default base URL for the management API. */
   static defaultBaseUrl(): string {
@@ -43,8 +48,19 @@ export class ManagementClient {
 
   constructor(options: ManagementClientOptions) {
     this._options = { ...options };
-    const baseUrl = options.baseUrlOverride ?? ManagementClient.defaultBaseUrl();
-    this._api = new ApiClient({ baseUrl, ...authenticatedTransport(options, baseUrl) });
+    this._baseUrl = options.baseUrlOverride ?? ManagementClient.defaultBaseUrl();
+    this._transport = authenticatedTransport(options, this._baseUrl);
+    this._api = new ApiClient({ baseUrl: this._baseUrl, ...this._transport });
+  }
+
+  /** Works with drives. */
+  get drives(): DriveClient {
+    // Built once, so its minted token is shared by every drive call.
+    return (this._drives ??= new DriveClient({
+      baseUrl: this._baseUrl,
+      headers: this._transport.headers,
+      fetch: this._transport.fetch ?? defaultFetch,
+    }));
   }
 
   /** The options this client was constructed with. */

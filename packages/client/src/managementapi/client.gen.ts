@@ -2,6 +2,13 @@
 
 import { defaultFetch } from "../common";
 import type {
+  AccessAssignment,
+  AccessAssignmentTombstone,
+  AccessAssignments,
+  AccessPermissions,
+  AccessRoleDetail,
+  AccessRoleTombstone,
+  AccessRoles,
   AccessTrustRule,
   AccessTrustRules,
   ActivateResponse,
@@ -16,8 +23,12 @@ import type {
   ChainEnvironment,
   ChainTombstone,
   Chains,
+  CheckAccessRequest,
+  CheckAccessResponse,
   CleanupImagesParams,
   CleanupSandboxImagesResponse,
+  CreateAccessAssignmentRequest,
+  CreateAccessRoleRequest,
   CreateAccessTrustRuleRequest,
   CreateApiKeyForGroupRequest,
   CreateApiKeyForGroupResponse,
@@ -25,6 +36,8 @@ import type {
   CreateChainEnvironmentRequest,
   CreateDeploymentPatchRequest,
   CreateDeploymentPatchResponse,
+  CreateDriveParams,
+  CreateDriveRequest,
   CreateEndpointRequest,
   CreateEnvironmentRequest,
   CreateGridConnectionRequest,
@@ -67,6 +80,7 @@ import type {
   DeactivateLoopsRunResponse,
   DeactivateLoopsSamplerResponse,
   DeactivateResponse,
+  DeleteDriveParams,
   DeleteImageParams,
   DeleteImageTagParams,
   DeleteLoopsRunResponse,
@@ -93,6 +107,8 @@ import type {
   Deployments,
   DownloadDeploymentResponse,
   DownloadTrainingJobResponse,
+  Drive,
+  EffectiveAccess,
   Endpoint,
   EndpointTombstone,
   EndpointsResponse,
@@ -104,7 +120,10 @@ import type {
   ExploreMetadataResponse,
   GatewayEventsResponse,
   GatewayKeyInfo,
+  GetAccessAssignmentsParams,
   GetAccessIdentityProvidersParams,
+  GetAccessRolesParams,
+  GetAccessRolesRoleIdParams,
   GetAccessTrustRulesParams,
   GetApiKeysParams,
   GetAuditLogsParams,
@@ -118,6 +137,7 @@ import type {
   GetChainsDeploymentsChainletsLogsParams,
   GetDeploymentLogsRequest,
   GetDeploymentPatchesStateResponse,
+  GetDriveParams,
   GetExploreMetadataParams,
   GetGatewayEventsParams,
   GetGridConnectionsParams,
@@ -189,12 +209,15 @@ import type {
   GetTrainingProjectsJobsCheckpointFilesParams,
   GetTrainingProjectsJobsLogsParams,
   GetTrainingProjectsJobsMetricsParams,
+  GetTrainingProjectsJobsParams,
   GetTrainingProjectsParams,
   GetUsersParams,
   GetVolumesNamespacesParams,
   GetVolumesParams,
   GetVolumesSyncsParams,
   GetVolumesVersionsParams,
+  GetVolumesVersionsVolumeVersionParams,
+  GetVolumesVolumeNameParams,
   GridConnection,
   GridConnectionTombstone,
   GridConnectionsResponse,
@@ -213,6 +236,9 @@ import type {
   GridToken,
   Group,
   GroupsResponse,
+  HotLoadRequest,
+  HotLoadResponse,
+  HotLoadStatus,
   IdentityProvider,
   IdentityProviders,
   InstanceTypePrices,
@@ -225,6 +251,8 @@ import type {
   LibraryListingVersions,
   LibraryListings,
   ListAuditLogsResponse,
+  ListDrivesParams,
+  ListDrivesResponse,
   ListImageTagsParams,
   ListImagesParams,
   ListLoopsCheckpointsResponse,
@@ -302,6 +330,7 @@ import type {
   ServiceAccount,
   ServiceAccounts,
   SetLoopsCheckpointTtlRequest,
+  SetTrainingJobCheckpointTtlRequest,
   SetVolumeTagRequest,
   SetVolumeTagResponse,
   SignSshCertificateRequest,
@@ -320,8 +349,10 @@ import type {
   TokenExchangeRequest,
   TokenExchangeResponse,
   ToolCallUsageResponse,
+  TrainingJobCheckpoint,
   TrainingJobTombstone,
   TrainingProjectTombstone,
+  UpdateAccessRoleRequest,
   UpdateAccessTrustRuleRequest,
   UpdateAutoscalingSettings,
   UpdateAutoscalingSettingsResponse,
@@ -331,6 +362,8 @@ import type {
   UpdateChainletEnvironmentInstanceTypeRequest,
   UpdateChainletEnvironmentInstanceTypeResponse,
   UpdateDeploymentRequest,
+  UpdateDriveParams,
+  UpdateDriveRequest,
   UpdateEndpointRequest,
   UpdateEnvironmentGroupRequest,
   UpdateEnvironmentRequest,
@@ -429,6 +462,22 @@ export class ApiClient {
     });
   }
 
+  /** Create a drive */
+  async createDrive(params: {
+    params?: CreateDriveParams;
+    request: CreateDriveRequest;
+  }): Promise<Drive> {
+    return this._doJson<Drive>({
+      method: "POST",
+      pathFmt: "/v1/drives/instances",
+      pathArgs: [],
+      query: params.params ?? null,
+      body: params.request,
+      successCodes: [201],
+      errorCodes: null,
+    });
+  }
+
   /** Create a sandbox */
   async createSandbox(params: {
     params?: CreateSandboxParams;
@@ -496,6 +545,20 @@ export class ApiClient {
     });
   }
 
+  /** Removes a role assignment */
+  async deleteAccessAssignments(params: {
+    assignment_id: string;
+  }): Promise<AccessAssignmentTombstone> {
+    return this._doJson<AccessAssignmentTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/access/assignments/{}",
+      pathArgs: [params.assignment_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Deletes an identity provider */
   async deleteAccessIdentityProviders(params: {
     identity_provider_id: string;
@@ -504,6 +567,18 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/access/identity_providers/{}",
       pathArgs: [params.identity_provider_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a custom role */
+  async deleteAccessRoles(params: { role_id: string }): Promise<AccessRoleTombstone> {
+    return this._doJson<AccessRoleTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/access/roles/{}",
+      pathArgs: [params.role_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -557,6 +632,19 @@ export class ApiClient {
       pathArgs: [params.chain_id, params.chain_deployment_id],
       query: null,
       body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Delete a drive */
+  async deleteDrive(params: { drive_name: string; params?: DeleteDriveParams }): Promise<Drive> {
+    return this._doJson<Drive>({
+      method: "DELETE",
+      pathFmt: "/v1/drives/instances/{}",
+      pathArgs: [params.drive_name],
+      query: params.params ?? null,
+      body: null,
+      successCodes: [202],
       errorCodes: null,
     });
   }
@@ -972,6 +1060,34 @@ export class ApiClient {
     });
   }
 
+  /** Lists role assignments */
+  async getAccessAssignments(params?: {
+    params?: GetAccessAssignmentsParams;
+  }): Promise<AccessAssignments> {
+    return this._doJson<AccessAssignments>({
+      method: "GET",
+      pathFmt: "/v1/access/assignments",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a role assignment */
+  async getAccessAssignmentsAssignmentId(params: {
+    assignment_id: string;
+  }): Promise<AccessAssignment> {
+    return this._doJson<AccessAssignment>({
+      method: "GET",
+      pathFmt: "/v1/access/assignments/{}",
+      pathArgs: [params.assignment_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Lists identity providers */
   async getAccessIdentityProviders(params?: {
     params?: GetAccessIdentityProvidersParams;
@@ -1000,6 +1116,18 @@ export class ApiClient {
     });
   }
 
+  /** Lists permissions and their categories */
+  async getAccessPermissions(): Promise<AccessPermissions> {
+    return this._doJson<AccessPermissions>({
+      method: "GET",
+      pathFmt: "/v1/access/permissions",
+      pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Lists predefined identity providers */
   async getAccessPredefinedIdentityProviders(): Promise<PredefinedIdentityProviders> {
     return this._doJson<PredefinedIdentityProviders>({
@@ -1007,6 +1135,33 @@ export class ApiClient {
       pathFmt: "/v1/access/predefined_identity_providers",
       pathArgs: [],
       query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists roles */
+  async getAccessRoles(params?: { params?: GetAccessRolesParams }): Promise<AccessRoles> {
+    return this._doJson<AccessRoles>({
+      method: "GET",
+      pathFmt: "/v1/access/roles",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a role */
+  async getAccessRolesRoleId(params: {
+    role_id: string;
+    params?: GetAccessRolesRoleIdParams;
+  }): Promise<AccessRoleDetail> {
+    return this._doJson<AccessRoleDetail>({
+      method: "GET",
+      pathFmt: "/v1/access/roles/{}",
+      pathArgs: [params.role_id],
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -1235,6 +1390,18 @@ export class ApiClient {
       pathFmt: "/v1/chains/{}/environments/{}",
       pathArgs: [params.chain_id, params.env_name],
       query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Get a drive */
+  async getDrive(params: { drive_name: string; params?: GetDriveParams }): Promise<Drive> {
+    return this._doJson<Drive>({
+      method: "GET",
+      pathFmt: "/v1/drives/instances/{}",
+      pathArgs: [params.drive_name],
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -1995,6 +2162,21 @@ export class ApiClient {
     });
   }
 
+  /** Gets a deployment's RL weight-sync status */
+  async getModelsDeploymentsHotLoad(params: {
+    model_id: string;
+    deployment_id: string;
+  }): Promise<HotLoadStatus> {
+    return this._doJson<HotLoadStatus>({
+      method: "GET",
+      pathFmt: "/v1/models/{}/deployments/{}/hot_load",
+      pathArgs: [params.model_id, params.deployment_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Gets the logs for a model deployment */
   async getModelsDeploymentsLogs(params: {
     model_id: string;
@@ -2388,6 +2570,18 @@ export class ApiClient {
     });
   }
 
+  /** Gets a service account's roles and the permissions they grant */
+  async getServiceAccountsAccess(params: { service_account_id: string }): Promise<EffectiveAccess> {
+    return this._doJson<EffectiveAccess>({
+      method: "GET",
+      pathFmt: "/v1/service_accounts/{}/access",
+      pathArgs: [params.service_account_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Gets a service account */
   async getServiceAccountsServiceAccountId(params: {
     service_account_id: string;
@@ -2579,12 +2773,13 @@ export class ApiClient {
   /** Lists training jobs */
   async getTrainingProjectsJobs(params: {
     training_project_id: string;
+    params?: GetTrainingProjectsJobsParams;
   }): Promise<ListTrainingJobsResponse> {
     return this._doJson<ListTrainingJobsResponse>({
       method: "GET",
       pathFmt: "/v1/training_projects/{}/jobs",
       pathArgs: [params.training_project_id],
-      query: null,
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -2724,11 +2919,35 @@ export class ApiClient {
     });
   }
 
+  /** Gets a user's roles and the permissions they grant */
+  async getUsersAccess(params: { user_id: string }): Promise<EffectiveAccess> {
+    return this._doJson<EffectiveAccess>({
+      method: "GET",
+      pathFmt: "/v1/users/{}/access",
+      pathArgs: [params.user_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Gets the authenticated user */
   async getUsersMe(): Promise<UserInfo> {
     return this._doJson<UserInfo>({
       method: "GET",
       pathFmt: "/v1/users/me",
+      pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets your roles and the permissions they grant */
+  async getUsersMeAccess(): Promise<EffectiveAccess> {
+    return this._doJson<EffectiveAccess>({
+      method: "GET",
+      pathFmt: "/v1/users/me/access",
       pathArgs: [],
       query: null,
       body: null,
@@ -2819,12 +3038,13 @@ export class ApiClient {
     volume_namespace: string;
     volume_name: string;
     volume_version: string;
+    params?: GetVolumesVersionsVolumeVersionParams;
   }): Promise<VolumeVersionDetail> {
     return this._doJson<VolumeVersionDetail>({
       method: "GET",
       pathFmt: "/v1/volumes/{}/{}/versions/{}",
       pathArgs: [params.volume_namespace, params.volume_name, params.volume_version],
-      query: null,
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -2834,12 +3054,25 @@ export class ApiClient {
   async getVolumesVolumeName(params: {
     volume_namespace: string;
     volume_name: string;
+    params?: GetVolumesVolumeNameParams;
   }): Promise<Volume> {
     return this._doJson<Volume>({
       method: "GET",
       pathFmt: "/v1/volumes/{}/{}",
       pathArgs: [params.volume_namespace, params.volume_name],
-      query: null,
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** List drives */
+  async listDrives(params?: { params?: ListDrivesParams }): Promise<ListDrivesResponse> {
+    return this._doJson<ListDrivesResponse>({
+      method: "GET",
+      pathFmt: "/v1/drives/instances",
+      pathArgs: [],
+      query: params?.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -2950,6 +3183,21 @@ export class ApiClient {
       method: "PATCH",
       pathFmt: "/v1/access/identity_providers/{}",
       pathArgs: [params.identity_provider_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Updates a custom role */
+  async patchAccessRoles(params: {
+    role_id: string;
+    request: UpdateAccessRoleRequest;
+  }): Promise<AccessRoleDetail> {
+    return this._doJson<AccessRoleDetail>({
+      method: "PATCH",
+      pathFmt: "/v1/access/roles/{}",
+      pathArgs: [params.role_id],
       query: null,
       body: params.request,
       errorCodes: null,
@@ -3381,6 +3629,32 @@ export class ApiClient {
     });
   }
 
+  /** Assigns a role */
+  async postAccessAssignments(params: {
+    request: CreateAccessAssignmentRequest;
+  }): Promise<AccessAssignment> {
+    return this._doJson<AccessAssignment>({
+      method: "POST",
+      pathFmt: "/v1/access/assignments",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Checks whether you hold permissions */
+  async postAccessCheck(params: { request: CheckAccessRequest }): Promise<CheckAccessResponse> {
+    return this._doJson<CheckAccessResponse>({
+      method: "POST",
+      pathFmt: "/v1/access/check",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Adds an identity provider */
   async postAccessIdentityProviders(params: {
     request: CreateIdentityProviderRequest;
@@ -3402,6 +3676,18 @@ export class ApiClient {
     return this._doJson<Verification>({
       method: "POST",
       pathFmt: "/v1/access/identity_providers/verify",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Creates a custom role */
+  async postAccessRoles(params: { request: CreateAccessRoleRequest }): Promise<AccessRoleDetail> {
+    return this._doJson<AccessRoleDetail>({
+      method: "POST",
+      pathFmt: "/v1/access/roles",
       pathArgs: [],
       query: null,
       body: params.request,
@@ -3945,6 +4231,22 @@ export class ApiClient {
       pathArgs: [params.model_id],
       query: null,
       body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Sets the snapshot a deployment's replicas hot-load */
+  async postModelsDeploymentsHotLoad(params: {
+    model_id: string;
+    deployment_id: string;
+    request: HotLoadRequest;
+  }): Promise<HotLoadResponse> {
+    return this._doJson<HotLoadResponse>({
+      method: "POST",
+      pathFmt: "/v1/models/{}/deployments/{}/hot_load",
+      pathArgs: [params.model_id, params.deployment_id],
+      query: null,
+      body: params.request,
       errorCodes: null,
     });
   }
@@ -4625,6 +4927,39 @@ export class ApiClient {
       pathFmt: "/v1/loops/checkpoints/{}/ttl",
       pathArgs: [params.checkpoint_id],
       query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Sets a training job checkpoint's TTL */
+  async putTrainingProjectsJobsCheckpointsTtl(params: {
+    training_project_id: string;
+    training_job_id: string;
+    checkpoint_id: string;
+    request: SetTrainingJobCheckpointTtlRequest;
+  }): Promise<TrainingJobCheckpoint> {
+    return this._doJson<TrainingJobCheckpoint>({
+      method: "PUT",
+      pathFmt: "/v1/training_projects/{}/jobs/{}/checkpoints/{}/ttl",
+      pathArgs: [params.training_project_id, params.training_job_id, params.checkpoint_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Update a drive */
+  async updateDrive(params: {
+    drive_name: string;
+    params?: UpdateDriveParams;
+    request: UpdateDriveRequest;
+  }): Promise<Drive> {
+    return this._doJson<Drive>({
+      method: "PATCH",
+      pathFmt: "/v1/drives/instances/{}",
+      pathArgs: [params.drive_name],
+      query: params.params ?? null,
       body: params.request,
       errorCodes: null,
     });
