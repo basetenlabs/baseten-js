@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ImageBuilder, SandboxClient } from "../../src/index";
 
 const INJECTED = [
-  "COPY --from=ghcr.io/blaxel-ai/sandbox:latest /sandbox-api /usr/local/bin/sandbox-api",
+  "COPY --from=docker.io/baseten/sandbox:main /sandbox-api /usr/local/bin/sandbox-api",
   'ENTRYPOINT ["/usr/local/bin/sandbox-api"]',
 ];
 
@@ -130,6 +130,9 @@ describe("ImageBuilder", () => {
     expect(
       base().runCommands("curl -o /usr/local/bin/sandbox-api https://x").dockerfile(),
     ).not.toContain(INJECTED[0]);
+    expect(ImageBuilder.fromRegistry("docker.io/baseten/sandbox:v1").dockerfile()).not.toContain(
+      INJECTED[0],
+    );
     expect(ImageBuilder.fromRegistry("ghcr.io/blaxel-ai/sandbox:v1").dockerfile()).not.toContain(
       INJECTED[0],
     );

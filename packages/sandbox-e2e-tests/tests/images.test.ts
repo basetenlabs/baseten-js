@@ -32,7 +32,7 @@ describe.runIf(e2eEnabled())("ImageClient", () => {
           .addFile("/hello.txt", "hello from the image")
           .runCommands("echo built by RUN > /run.txt");
         expect(builder.dockerfile()).toMatch(
-          /\nCOPY --from=ghcr\.io\/blaxel-ai\/sandbox:latest \/sandbox-api \/usr\/local\/bin\/sandbox-api\nENTRYPOINT \["\/usr\/local\/bin\/sandbox-api"\]\n$/,
+          /\nCOPY --from=docker\.io\/baseten\/sandbox:main \/sandbox-api \/usr\/local\/bin\/sandbox-api\nENTRYPOINT \["\/usr\/local\/bin\/sandbox-api"\]\n$/,
         );
         const pushed = await client.images.push({ name: imageName, builder });
         expect(pushed.name).toBe(imageName);
