@@ -113,7 +113,7 @@ export interface SandboxCreateRequest {
   /** Number of vCPUs, from 1 to 32. Unset derives the CPU allocation from `memory`. */
   cpu?: number;
 
-  /** Region to run in. Unset picks the closest one. */
+  /** Region to run in. Unset uses the default sandbox region. */
   region?: string;
 
   /** Environment variables, by name. */
