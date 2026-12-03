@@ -258,6 +258,9 @@ importers:
 
   packages/sandbox-e2e-tests:
     devDependencies:
+      '@basetenlabs/client':
+        specifier: workspace:*
+        version: link:../client
       '@basetenlabs/sandbox':
         specifier: workspace:*
         version: link:../sandbox

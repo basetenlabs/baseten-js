@@ -123,14 +123,13 @@ export type components = {
     CreateTrainingJobS3Artifact: {
       /**
        * S3 Bucket
-       * @description S3 bucket for the uploaded runtime artifact.
-       * @example my-s3-bucket
+       * @description S3 bucket of the uploaded runtime artifact. Use the `s3_bucket` returned by `GET /v1/blobs/credentials/train`.
        */
       s3_bucket: string;
       /**
        * S3 Key
-       * @description S3 key for the uploaded runtime artifact.
-       * @example my-s3-key
+       * @description S3 key of the uploaded runtime artifact. Use the `s3_key` returned by `GET /v1/blobs/credentials/train`.
+       * @example organizations/abc123/training/1f0e8c2a-7b3d-4e5f-9a6b-2c4d8e0f1a3b/scripts.tgz
        */
       s3_key: string;
     };
@@ -483,6 +482,16 @@ export type components = {
       pagination: components["schemas"]["PaginationResponse"];
     };
     /**
+     * VolumeHostingV1
+     * @description Where volumes are stored. The same name under two hostings is two different volumes.
+     *
+     *     - ``BASETEN_CLOUD``: Baseten's shared fleet.
+     *     - ``SINGLE_TENANT``: your organization's single-tenant workload planes.
+     *     - ``SELF_HOSTED``: workload planes in your own cloud account.
+     * @enum {string}
+     */
+    VolumeHosting: "BASETEN_CLOUD" | "SINGLE_TENANT" | "SELF_HOSTED";
+    /**
      * VolumeTokenScopeV1
      * @description Capability a volume token grants.
      *
@@ -495,6 +504,8 @@ export type components = {
     VolumeTokenScope: "PULL" | "INSPECT" | "PUSH" | "TAG";
     /** CreateVolumeTokenRequestV1 */
     CreateVolumeTokenRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Scopes
        * @description Capabilities the token grants, at least one. Requesting PUSH or TAG requires organization-level model management permission.
@@ -544,6 +555,8 @@ export type components = {
        * @description Effective volume names granted, in canonical lowercase form.
        */
       volumes: string[];
+      /** @description Where the granted volumes are stored. */
+      hosting: components["schemas"]["VolumeHosting"];
       /**
        * Bdn Endpoint
        * @description Base URL of the volume API this token authenticates against. Null when the environment does not expose a public volume API yet.
@@ -902,6 +915,8 @@ export type components = {
         | components["schemas"]["VolumeSyncSourceBasetenTraining"];
       /** @description BDN volume being populated. */
       destination: components["schemas"]["VolumeSyncDestination"];
+      /** @description Where the destination volume is stored. The same destination ref under two hostings is two different volumes. */
+      hosting: components["schemas"]["VolumeHosting"];
       /**
        * Volume Version Id
        * @description Produced artifact identifier; null until the sync is ready.
@@ -962,6 +977,8 @@ export type components = {
      * @description Request to start an asynchronous volume sync.
      */
     CreateVolumeSyncRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Source
        * @description Remote source to sync from.
@@ -979,6 +996,8 @@ export type components = {
     };
     /** DeleteVolumeRequestV1 */
     DeleteVolumeRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Expected Sequence
        * @description Revision the volume is expected to be at. When set, the delete fails with a conflict if the volume has changed since, so it cannot act on a volume someone else has pushed to. Take the value from a volume's sequence, or from volume_sequence.
@@ -1010,6 +1029,8 @@ export type components = {
     };
     /** PatchVolumeRequestV1 */
     PatchVolumeRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Expires At
        * @description Time at which the volume expires, in ISO 8601 format, with a UTC offset. It must be in the future and at most ten years ahead. Set it to null to clear the expiration time. A body that sets no field is rejected. When the volume expires, all live versions are deleted, all tags are removed, and the volume disappears from listings. Clearing the expiration time afterward does not restore deleted versions. Each deleted version can be restored until its delete_after time. Setting or clearing the expiration time requires the same permission as deleting the volume.
@@ -1136,6 +1157,8 @@ export type components = {
     };
     /** DeleteVolumeVersionRequestV1 */
     DeleteVolumeVersionRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Expected Sequence
        * @description Revision the volume is expected to be at. When set, the delete fails with a conflict if the volume has changed since, so a read followed by a delete cannot act on a version a tag has since been moved off. Take the value from volume_sequence.
@@ -1265,6 +1288,8 @@ export type components = {
     };
     /** RestoreVolumeVersionRequestV1 */
     RestoreVolumeVersionRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Expected Sequence
        * @description Revision the volume is expected to be at. When set, the restore fails with a conflict if the volume has changed since. Take the value from volume_sequence.
@@ -1306,6 +1331,8 @@ export type components = {
     };
     /** SetVolumeTagRequestV1 */
     SetVolumeTagRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Tag
        * @description Name of the tag to set. Tags are case-sensitive. Setting a tag that already exists overwrites it, and the version it pointed at before stays reachable by digest.
@@ -1369,6 +1396,8 @@ export type components = {
     };
     /** DeleteVolumeTagRequestV1 */
     DeleteVolumeTagRequest: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Expected Sequence
        * @description Revision the volume is expected to be at. When set, the delete fails with a conflict if the volume has changed since, so it cannot delete a tag someone else has just set on another version. Take the value from volume_sequence.
@@ -1408,12 +1437,12 @@ export type components = {
      * @description What a token minted by POST /v1/token grants access to.
      * @enum {string}
      */
-    TokenScope: "sandboxes";
+    TokenScope: "sandboxes" | "drives";
     /** CreateTokenRequestV1 */
     CreateTokenRequest: {
       /**
        * Scopes
-       * @description What the token should grant access to. Only `sandboxes` is supported today; the token then authenticates against the sandbox API.
+       * @description What the token should grant access to: `sandboxes`, `drives`, or both.
        * @example [
        *       "sandboxes"
        *     ]
@@ -1618,6 +1647,13 @@ export type components = {
        */
       name: string;
       /**
+       * Icon
+       * @description Emoji icon of the team, if any
+       * @default null
+       * @example 🚀
+       */
+      icon: string | null;
+      /**
        * Default
        * @description Whether this is the default team for the organization
        */
@@ -1639,6 +1675,179 @@ export type components = {
        * @description A list of teams
        */
       teams: components["schemas"]["Team"][];
+    };
+    /**
+     * CreateTeamRequestV1
+     * @description Request to create a team.
+     */
+    CreateTeamRequest: {
+      /**
+       * Name
+       * @description Name of the team, unique among the organization's teams
+       * @example ml-platform
+       */
+      name: string;
+      /**
+       * Icon
+       * @description Emoji icon of the team, up to 10 characters
+       * @example 🚀
+       */
+      icon?: string | null;
+    };
+    /**
+     * TeamTombstoneV1
+     * @description A deleted team.
+     */
+    TeamTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the deleted team
+       */
+      id: string;
+      /**
+       * Name
+       * @description Name of the deleted team
+       */
+      name: string;
+    };
+    /**
+     * UpdateTeamRequestV1
+     * @description Request to update a team. Only the fields sent change.
+     */
+    UpdateTeamRequest: {
+      /**
+       * Name
+       * @description Name of the team, unique among the organization's teams
+       * @example ml-platform
+       */
+      name?: string | null;
+      /**
+       * Icon
+       * @description Emoji icon of the team, up to 10 characters; null clears it
+       * @example 🚀
+       */
+      icon?: string | null;
+    };
+    /**
+     * TeamEffectiveRoleV1
+     * @description The team role that applies to a user, or `ADMIN` for an organization admin.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     * @enum {string}
+     */
+    TeamEffectiveRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN" | "ADMIN";
+    /**
+     * TeamRoleV1
+     * @description A team role a user can be given.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     * @enum {string}
+     */
+    TeamRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN";
+    /**
+     * TeamUserV1
+     * @description A user's access to a team.
+     */
+    TeamUser: {
+      /**
+       * Team Id
+       * @description Unique identifier of the team
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team
+       */
+      team_name: string;
+      /**
+       * User Id
+       * @description Unique identifier of the user
+       */
+      user_id: string;
+      /**
+       * User Name
+       * @description Name of the user, or their email address when they have no name
+       */
+      user_name: string | null;
+      /**
+       * User Email
+       * @description Email address of the user
+       */
+      user_email: string | null;
+      /** @description Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      direct_team_role: components["schemas"]["TeamRole"] | null;
+      /** @description Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      effective_team_role: components["schemas"]["TeamEffectiveRole"];
+    };
+    /**
+     * TeamUsersV1
+     * @description A page of a team's users, ordered by user ID.
+     */
+    TeamUsers: {
+      /**
+       * Items
+       * @description Items in this page.
+       */
+      items: components["schemas"]["TeamUser"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
+    };
+    /**
+     * CreateTeamUserRequestV1
+     * @description Request to add a user to a team.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     */
+    CreateTeamUserRequest: {
+      /**
+       * User Id
+       * @description ID of the user to add, from `GET /v1/users`
+       * @example 4kq2v9p
+       */
+      user_id: string;
+      /** @description Team role to give the user */
+      team_role: components["schemas"]["TeamRole"];
+    };
+    /**
+     * TeamUserTombstoneV1
+     * @description A user removed from a team.
+     */
+    TeamUserTombstone: {
+      /**
+       * Team Id
+       * @description Unique identifier of the team
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team
+       */
+      team_name: string;
+      /**
+       * User Id
+       * @description Unique identifier of the user
+       */
+      user_id: string;
+      /**
+       * User Name
+       * @description Name of the user, or their email address when they have no name
+       */
+      user_name: string | null;
+      /**
+       * User Email
+       * @description Email address of the user
+       */
+      user_email: string | null;
+    };
+    /**
+     * UpdateTeamUserRequestV1
+     * @description Request to change a user's team role.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     */
+    UpdateTeamUserRequest: {
+      /** @description Team role to give the user */
+      team_role: components["schemas"]["TeamRole"];
     };
     /**
      * RegionV1
@@ -2483,6 +2692,9 @@ export type components = {
         | components["schemas"]["AuditLogEventGridMachineUserCreated"]
         | components["schemas"]["AuditLogEventGridMachineUserUpdated"]
         | components["schemas"]["AuditLogEventGridMachineUserDeleted"]
+        | components["schemas"]["AuditLogEventGridGuardrailCreated"]
+        | components["schemas"]["AuditLogEventGridGuardrailUpdated"]
+        | components["schemas"]["AuditLogEventGridGuardrailDeleted"]
         | components["schemas"]["AuditLogEventUserInvited"]
         | components["schemas"]["AuditLogEventUserJoinedOrganization"]
         | components["schemas"]["AuditLogEventWebhookSigningSecretCreated"]
@@ -2490,7 +2702,11 @@ export type components = {
         | components["schemas"]["AuditLogEventWebhookSigningSecretDeleted"]
         | components["schemas"]["AuditLogEventUserRoleUpdated"]
         | components["schemas"]["AuditLogEventUserTeamRoleUpdated"]
+        | components["schemas"]["AuditLogEventUserRemovedFromTeam"]
         | components["schemas"]["AuditLogEventUserRemoved"]
+        | components["schemas"]["AuditLogEventTeamCreated"]
+        | components["schemas"]["AuditLogEventTeamUpdated"]
+        | components["schemas"]["AuditLogEventTeamDeleted"]
         | components["schemas"]["AuditLogEventDirectoryGroupRoleUpdated"]
         | components["schemas"]["AuditLogEventRequireGroupBasedAdminsEnabled"]
         | components["schemas"]["AuditLogEventEnvironmentCreated"]
@@ -2516,7 +2732,13 @@ export type components = {
         | components["schemas"]["AuditLogEventIdentityProviderDeleted"]
         | components["schemas"]["AuditLogEventTrustRuleCreated"]
         | components["schemas"]["AuditLogEventTrustRuleUpdated"]
-        | components["schemas"]["AuditLogEventTrustRuleDeleted"];
+        | components["schemas"]["AuditLogEventTrustRuleDeleted"]
+        | components["schemas"]["AuditLogEventCustomRoleCreated"]
+        | components["schemas"]["AuditLogEventCustomRoleUpdated"]
+        | components["schemas"]["AuditLogEventCustomRoleDeleted"]
+        | components["schemas"]["AuditLogEventRoleAssignmentCreated"]
+        | components["schemas"]["AuditLogEventRoleAssignmentDeleted"]
+        | components["schemas"]["AuditLogEventOrganizationAccessSettingsUpdated"];
       /**
        * @description Surface that issued the action, if known.
        * @default null
@@ -3009,6 +3231,110 @@ export type components = {
       instance_type_name: string;
     };
     /**
+     * AuditLogEventCustomIdentityProviderConfigV1
+     * @description Settings of a custom identity provider, as recorded on an identity provider event. Not
+     *     itself an event payload.
+     */
+    AuditLogEventCustomIdentityProviderConfig: {
+      /**
+       * Issuer Url
+       * @description The `iss` claim of the provider's tokens.
+       */
+      issuer_url: string;
+      /**
+       * Jwks
+       * @description Where the provider's signing keys are found.
+       */
+      jwks: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * AuditLogEventCustomRoleCreatedV1
+     * @description A custom role was created.
+     */
+    AuditLogEventCustomRoleCreated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "CUSTOM_ROLE_CREATED";
+      /** Role Id */
+      role_id: string;
+      /** Name */
+      name: string;
+      /**
+       * Kind
+       * @description Where the role can be assigned: `organization` or `team`.
+       */
+      kind: string;
+      /**
+       * Team Id
+       * @description The only team a team role can be assigned in. Null when any team can use it.
+       * @default null
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
+      /**
+       * Description
+       * @description Null when the role was created without one.
+       * @default null
+       */
+      description: string | null;
+      /**
+       * Permissions
+       * @description The role's own permissions.
+       */
+      permissions: string[];
+      /**
+       * Includes
+       * @description IDs of the built-in roles whose permissions the role also grants.
+       */
+      includes: string[];
+    };
+    /**
+     * AuditLogEventCustomRoleDeletedV1
+     * @description A custom role was deleted.
+     */
+    AuditLogEventCustomRoleDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "CUSTOM_ROLE_DELETED";
+      /** Role Id */
+      role_id: string;
+      /** Name */
+      name: string;
+    };
+    /**
+     * AuditLogEventCustomRoleUpdatedV1
+     * @description A custom role was updated.
+     */
+    AuditLogEventCustomRoleUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "CUSTOM_ROLE_UPDATED";
+      /** Role Id */
+      role_id: string;
+      /** Name */
+      name: string;
+      /**
+       * Changes
+       * @description The fields the update changed, keyed by field name.
+       */
+      changes: {
+        [key: string]: components["schemas"]["AuditFieldChange"];
+      };
+    };
+    /**
      * AuditLogEventDirectoryGroupRoleUpdatedV1
      * @description A directory group's role was updated.
      */
@@ -3272,6 +3598,87 @@ export type components = {
       previous_slug: string | null;
     };
     /**
+     * AuditLogEventGridGuardrailCreatedV1
+     * @description A Grid guardrail was added to a team.
+     */
+    AuditLogEventGridGuardrailCreated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "GRID_GUARDRAIL_CREATED";
+      /** Grid Guardrail Id */
+      grid_guardrail_id: string;
+      /** Guardrail Name */
+      guardrail_name: string;
+      /** Provider */
+      provider: string;
+      /** Provider Guardrail Id */
+      provider_guardrail_id: string | null;
+      /** Provider Guardrail Version */
+      provider_guardrail_version: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventGridGuardrailDeletedV1
+     * @description A Grid guardrail was removed from a team.
+     */
+    AuditLogEventGridGuardrailDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "GRID_GUARDRAIL_DELETED";
+      /** Grid Guardrail Id */
+      grid_guardrail_id: string;
+      /** Guardrail Name */
+      guardrail_name: string;
+      /** Provider */
+      provider: string;
+      /** Provider Guardrail Id */
+      provider_guardrail_id: string | null;
+      /** Provider Guardrail Version */
+      provider_guardrail_version: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventGridGuardrailUpdatedV1
+     * @description A Grid guardrail was renamed, reconfigured, or turned on or off.
+     */
+    AuditLogEventGridGuardrailUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "GRID_GUARDRAIL_UPDATED";
+      /** Grid Guardrail Id */
+      grid_guardrail_id: string;
+      /** Guardrail Name */
+      guardrail_name: string;
+      /** Provider */
+      provider: string;
+      /** Provider Guardrail Id */
+      provider_guardrail_id: string | null;
+      /** Provider Guardrail Version */
+      provider_guardrail_version: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
      * AuditLogEventGridMachineUserCreatedV1
      * @description A Grid machine user was created.
      */
@@ -3350,8 +3757,16 @@ export type components = {
        * @default null
        */
       description: string | null;
-      /** @description The provider's settings, as the identity provider resource returns them. */
-      predefined: components["schemas"]["AuditLogEventPredefinedIdentityProviderConfig"];
+      /**
+       * @description A predefined provider's settings, as the identity provider resource returns them. Null for a custom provider.
+       * @default null
+       */
+      predefined: components["schemas"]["AuditLogEventPredefinedIdentityProviderConfig"] | null;
+      /**
+       * @description A custom provider's settings, as the identity provider resource returns them. Null for a predefined provider.
+       * @default null
+       */
+      custom: components["schemas"]["AuditLogEventCustomIdentityProviderConfig"] | null;
     };
     /**
      * AuditLogEventIdentityProviderDeletedV1
@@ -3697,6 +4112,23 @@ export type components = {
       previous_name: string | null;
     };
     /**
+     * AuditLogEventOrganizationAccessSettingsUpdatedV1
+     * @description An administrator changed whether team admins manage their team's custom roles.
+     */
+    AuditLogEventOrganizationAccessSettingsUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ORGANIZATION_ACCESS_SETTINGS_UPDATED";
+      /** Organization Id */
+      organization_id: string;
+      /** Previous Allow Team Admins To Manage Roles */
+      previous_allow_team_admins_to_manage_roles: boolean;
+      /** New Allow Team Admins To Manage Roles */
+      new_allow_team_admins_to_manage_roles: boolean;
+    };
+    /**
      * AuditLogEventOrganizationApiKeySettingsUpdatedV1
      * @description An administrator changed which classes of API key the organization allows creating.
      */
@@ -3843,6 +4275,131 @@ export type components = {
       organization_id: string;
     };
     /**
+     * AuditLogEventRoleAssignmentCreatedV1
+     * @description A role was assigned to a user or directory group.
+     */
+    AuditLogEventRoleAssignmentCreated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ROLE_ASSIGNMENT_CREATED";
+      /** Role Assignment Id */
+      role_assignment_id: string;
+      /** Role Id */
+      role_id: string;
+      /** Role Name */
+      role_name: string;
+      /**
+       * Subject Type
+       * @description Who holds the role: `user` or `directory_group`.
+       */
+      subject_type: string;
+      /**
+       * Subject Id
+       * @description ID of the user or directory group.
+       */
+      subject_id: string;
+      /**
+       * Subject Name
+       * @description Email of the user, or name of the service account or directory group, when the role was assigned.
+       * @default null
+       */
+      subject_name: string | null;
+      /**
+       * Team Id
+       * @description The team the role applies in. Null for organization roles.
+       * @default null
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
+      /**
+       * Resource Sets
+       * @description When set, the role applies only to what any of these sets matches. A set matches what every resource in its `all_of` matches.
+       */
+      resource_sets: components["schemas"]["AuditLogEventRoleAssignmentResourceSet"][];
+    };
+    /**
+     * AuditLogEventRoleAssignmentDeletedV1
+     * @description A role assignment was removed.
+     */
+    AuditLogEventRoleAssignmentDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ROLE_ASSIGNMENT_DELETED";
+      /** Role Assignment Id */
+      role_assignment_id: string;
+      /** Role Id */
+      role_id: string;
+      /**
+       * Role Name
+       * @default null
+       */
+      role_name: string | null;
+      /**
+       * Subject Type
+       * @description Who held the role: `user` or `directory_group`.
+       */
+      subject_type: string;
+      /**
+       * Subject Id
+       * @description ID of the user or directory group.
+       */
+      subject_id: string;
+      /**
+       * Subject Name
+       * @description Email of the user, or name of the service account or directory group, when the role was removed.
+       * @default null
+       */
+      subject_name: string | null;
+      /**
+       * Team Id
+       * @description The team the role applied in. Null for organization roles.
+       * @default null
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
+    };
+    /**
+     * AuditLogEventRoleAssignmentResourceSetV1
+     * @description Resources a role assignment is limited to together. Not itself an event payload.
+     */
+    AuditLogEventRoleAssignmentResourceSet: {
+      /**
+       * All Of
+       * @description At most one resource and one environment, both of which a resource must match.
+       */
+      all_of: components["schemas"]["AuditLogEventRoleAssignmentResource"][];
+    };
+    /**
+     * AuditLogEventRoleAssignmentResourceV1
+     * @description A resource a role assignment is limited to. Not itself an event payload.
+     */
+    AuditLogEventRoleAssignmentResource: {
+      /**
+       * Resource Type
+       * @description Type of the resource, for example `model`.
+       */
+      resource_type: string;
+      /**
+       * Resource Id
+       * @description ID of the resource.
+       */
+      resource_id: string;
+    };
+    /**
      * AuditLogEventSecretDeletedV1
      * @description A secret was deleted.
      */
@@ -3898,7 +4455,13 @@ export type components = {
        * @default null
        */
       owner_team_id: string | null;
-      preset_permissions: components["schemas"]["AuditLogEventServiceAccountPresetPermissions"];
+      /**
+       * @description Null when the account's access comes from its role assignments.
+       * @default null
+       */
+      preset_permissions:
+        | components["schemas"]["AuditLogEventServiceAccountPresetPermissions"]
+        | null;
     };
     /**
      * AuditLogEventServiceAccountDeletedV1
@@ -3988,17 +4551,79 @@ export type components = {
       expires_at: string;
     };
     /**
+     * AuditLogEventTeamCreatedV1
+     * @description A team was created.
+     */
+    AuditLogEventTeamCreated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_CREATED";
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventTeamDeletedV1
+     * @description A team was deleted.
+     */
+    AuditLogEventTeamDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_DELETED";
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventTeamUpdatedV1
+     * @description A team was updated.
+     */
+    AuditLogEventTeamUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_UPDATED";
+      /** Team Id */
+      team_id: string;
+      /**
+       * Team Name
+       * @description The team's name after the update.
+       */
+      team_name: string;
+      /**
+       * Changes
+       * @description The fields the update changed, keyed by field name.
+       */
+      changes: {
+        [key: string]: components["schemas"]["AuditFieldChange"];
+      };
+    };
+    /**
      * AuditLogEventTelemetryExportCreatedV1
      * @description A telemetry export configuration was created.
      */
     AuditLogEventTelemetryExportCreated: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "TELEMETRY_EXPORT_CREATED";
+      /**
+       * Enroll Existing Deployments
+       * @description Whether this save asked to enroll the organization's existing deployments in metrics export. Enrollment runs in the background after the save.
+       */
+      enroll_existing_deployments: boolean;
     };
     /**
      * AuditLogEventTelemetryExportDeletedV1
@@ -4007,6 +4632,8 @@ export type components = {
     AuditLogEventTelemetryExportDeleted: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4022,6 +4649,8 @@ export type components = {
     AuditLogEventTelemetryExportUpdated: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4150,6 +4779,9 @@ export type components = {
       | "GRID_MACHINE_USER_CREATED"
       | "GRID_MACHINE_USER_UPDATED"
       | "GRID_MACHINE_USER_DELETED"
+      | "GRID_GUARDRAIL_CREATED"
+      | "GRID_GUARDRAIL_UPDATED"
+      | "GRID_GUARDRAIL_DELETED"
       | "USER_INVITED"
       | "USER_JOINED_ORGANIZATION"
       | "WEBHOOK_SIGNING_SECRET_CREATED"
@@ -4157,7 +4789,11 @@ export type components = {
       | "WEBHOOK_SIGNING_SECRET_DELETED"
       | "USER_ROLE_UPDATED"
       | "USER_TEAM_ROLE_UPDATED"
+      | "USER_REMOVED_FROM_TEAM"
       | "USER_REMOVED"
+      | "TEAM_CREATED"
+      | "TEAM_UPDATED"
+      | "TEAM_DELETED"
       | "DIRECTORY_GROUP_ROLE_UPDATED"
       | "REQUIRE_GROUP_BASED_ADMINS_ENABLED"
       | "ENVIRONMENT_CREATED"
@@ -4184,7 +4820,13 @@ export type components = {
       | "TRUST_RULE_CREATED"
       | "TRUST_RULE_UPDATED"
       | "TRUST_RULE_DELETED"
-      | "ORGANIZATION_API_KEY_SETTINGS_UPDATED";
+      | "ORGANIZATION_API_KEY_SETTINGS_UPDATED"
+      | "CUSTOM_ROLE_CREATED"
+      | "CUSTOM_ROLE_UPDATED"
+      | "CUSTOM_ROLE_DELETED"
+      | "ROLE_ASSIGNMENT_CREATED"
+      | "ROLE_ASSIGNMENT_DELETED"
+      | "ORGANIZATION_ACCESS_SETTINGS_UPDATED";
     /**
      * AuditLogEventUserInvitedV1
      * @description A user was invited to the organization.
@@ -4214,6 +4856,30 @@ export type components = {
       new_user_email: string;
       /** User Id */
       user_id: string;
+    };
+    /**
+     * AuditLogEventUserRemovedFromTeamV1
+     * @description A user was removed from a team.
+     */
+    AuditLogEventUserRemovedFromTeam: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "USER_REMOVED_FROM_TEAM";
+      /** User Id */
+      user_id: string;
+      /** User Email */
+      user_email: string;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+      /**
+       * Role Name
+       * @description The team role the user held.
+       */
+      role_name: string;
     };
     /**
      * AuditLogEventUserRemovedV1
@@ -4271,13 +4937,19 @@ export type components = {
      * @description A volume was deleted, tombstoning every version it still held.
      */
     AuditLogEventVolumeDeleted: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_DELETED";
-      /** Volume Ref */
-      volume_ref: string;
       /** Namespace */
       namespace: string;
       /** Volume Name */
@@ -4290,13 +4962,19 @@ export type components = {
      * @description Deleting a volume tag succeeded. `deleted` is false if the tag was already absent.
      */
     AuditLogEventVolumeTagDeleted: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_TAG_DELETED";
-      /** Volume Ref */
-      volume_ref: string;
       /** Tag */
       tag: string;
       /** Deleted */
@@ -4307,13 +4985,19 @@ export type components = {
      * @description A volume tag was set on a version.
      */
     AuditLogEventVolumeTagSet: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_TAG_SET";
-      /** Volume Ref */
-      volume_ref: string;
       /** Tag */
       tag: string;
       /** Digest */
@@ -4324,13 +5008,19 @@ export type components = {
      * @description A volume's settings were updated.
      */
     AuditLogEventVolumeUpdated: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_UPDATED";
-      /** Volume Ref */
-      volume_ref: string;
       /**
        * Expires At
        * @description The volume's expiration time after the update, as an ISO 8601 string. Null when the update cleared it.
@@ -4347,13 +5037,19 @@ export type components = {
      * @description One version of a volume was deleted.
      */
     AuditLogEventVolumeVersionDeleted: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_VERSION_DELETED";
-      /** Volume Ref */
-      volume_ref: string;
       /** Namespace */
       namespace: string;
       /** Volume Name */
@@ -4368,13 +5064,19 @@ export type components = {
      * @description A deleted version of a volume was restored.
      */
     AuditLogEventVolumeVersionRestored: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "VOLUME_VERSION_RESTORED";
-      /** Volume Ref */
-      volume_ref: string;
       /** Namespace */
       namespace: string;
       /** Volume Name */
@@ -4475,10 +5177,12 @@ export type components = {
       | "GRID"
       | "WEBHOOK_SIGNING_SECRETS"
       | "USER_MANAGEMENT"
+      | "TEAM_MANAGEMENT"
       | "DIRECTORY_GROUP_MANAGEMENT"
       | "SSH"
       | "TELEMETRY_EXPORT"
-      | "WORKLOAD_IDENTITY";
+      | "WORKLOAD_IDENTITY"
+      | "ACCESS_CONTROL";
     /**
      * AuditLogSortDirectionV1
      * @description Sort order of returned entries, by creation time.
@@ -5017,6 +5721,118 @@ export type components = {
       reason: string | null;
       /** @description The deployment that was retried */
       deployment: components["schemas"]["Deployment"];
+    };
+    /**
+     * HotLoadLoadingStateV1
+     * @description A replica's RL weight-sync state, as last reported by the replica.
+     */
+    HotLoadLoadingState: {
+      /**
+       * Hotload Stage
+       * @description One of loading, done, rejected, or error. A replica behind the deployment's revision is reported as loading.
+       */
+      hotload_stage: string;
+      /**
+       * Current Snapshot Identity
+       * @description Identity of the snapshot the replica serves.
+       */
+      current_snapshot_identity: string | null;
+      /**
+       * Target Snapshot Identity
+       * @description Identity of the snapshot the replica is loading or last tried to load.
+       */
+      target_snapshot_identity: string | null;
+      /**
+       * Reason
+       * @description Why the replica rejected or failed its target.
+       */
+      reason: string | null;
+      /**
+       * Revision
+       * @description Revision of the target the replica last took, or null if it has taken none.
+       */
+      revision: number | null;
+    };
+    /**
+     * HotLoadReplicaV1
+     * @description A replica's lifecycle status and RL weight-sync state.
+     */
+    HotLoadReplica: {
+      /**
+       * Replica Id
+       * @description Replica ID, as in the deployment's replicas list.
+       */
+      replica_id: string;
+      /**
+       * Replica Status
+       * @description Replica lifecycle status.
+       * @enum {string}
+       */
+      replica_status: "pending" | "ready" | "not_ready" | "terminating" | "failed" | "unknown";
+      /** @description The replica's weight-sync state, or null if it has not reported one. */
+      loading_state: components["schemas"]["HotLoadLoadingState"] | null;
+    };
+    /**
+     * HotLoadStatusV1
+     * @description The RL weight-sync status of every replica in a deployment.
+     */
+    HotLoadStatus: {
+      /**
+       * Revision
+       * @description Revision of the deployment's newest hot-load target, or null if none was set.
+       */
+      revision: number | null;
+      /**
+       * Replicas
+       * @description One entry per replica.
+       */
+      replicas: components["schemas"]["HotLoadReplica"][];
+    };
+    /**
+     * HotLoadIncrementalSnapshotMetadataV1
+     * @description The formats a delta snapshot is encoded with.
+     */
+    HotLoadIncrementalSnapshotMetadata: {
+      /**
+       * Compression Format
+       * @description The delta's compression format.
+       */
+      compression_format: string;
+      /**
+       * Checksum Format
+       * @description The delta's checksum format.
+       */
+      checksum_format: string;
+    } & {
+      [key: string]: unknown;
+    };
+    /**
+     * HotLoadRequestV1
+     * @description The snapshot the deployment's replicas should load. Other keys are passed through.
+     */
+    HotLoadRequest: {
+      /**
+       * Identity
+       * @description Snapshot directory below the checkpoint prefix, for example, anchors/step000001.
+       */
+      identity: string;
+      /** @description Required when identity is a delta snapshot. */
+      incremental_snapshot_metadata?:
+        | components["schemas"]["HotLoadIncrementalSnapshotMetadata"]
+        | null;
+    } & {
+      [key: string]: unknown;
+    };
+    /**
+     * HotLoadResponseV1
+     * @description The stored hot-load target.
+     */
+    HotLoadResponse: {
+      /**
+       * Revision
+       * @description Revision of the stored target; grows with every request.
+       */
+      revision: number;
     };
     /**
      * DownloadDeploymentResponseV1
@@ -7452,6 +8268,8 @@ export type components = {
        * @description List of training jobs.
        */
       training_jobs: components["schemas"]["TrainingJob"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
     };
     /**
      * AwsAssumeRoleDockerAuthV1
@@ -8287,9 +9105,15 @@ export type components = {
     TrainingJobCheckpoint: {
       /**
        * Checkpoint Id
-       * @description The ID of the checkpoint.
+       * @deprecated
+       * @description Deprecated: use `checkpoint_name`, which has the same value.
        */
       checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description The checkpoint's name, for example `checkpoint-500`. To refer to the checkpoint in a URL, use its `id`.
+       */
+      checkpoint_name: string;
       /**
        * Created At
        * Format: date-time
@@ -8325,10 +9149,20 @@ export type components = {
        */
       sync_status: string | null;
       /**
+       * Id
+       * @description The checkpoint's unique ID, used in checkpoint URLs.
+       */
+      id: string;
+      /**
        * Training Job Id
        * @description The ID of the training job.
        */
       training_job_id: string;
+      /**
+       * Expires At
+       * @description When the checkpoint expires and is deleted. Null means it never expires.
+       */
+      expires_at: string | null;
     };
     /**
      * GetTrainingJobCheckpointsResponseV1
@@ -8342,6 +9176,14 @@ export type components = {
        * @description The checkpoints for the training job.
        */
       checkpoints: components["schemas"]["TrainingJobCheckpoint"][];
+    };
+    /** SetTrainingJobCheckpointTtlRequestV1 */
+    SetTrainingJobCheckpointTtlRequest: {
+      /**
+       * Ttl Seconds
+       * @description Seconds from now until the checkpoint expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null removes the TTL, so the checkpoint never expires.
+       */
+      ttl_seconds: number | null;
     };
     /**
      * GetTrainingJobCheckpointFilesResponseV1
@@ -8674,6 +9516,39 @@ export type components = {
       remediation: string;
     };
     /**
+     * LoopsServerlessPricingV1
+     * @description A model's current serverless Loops prices for this workspace, in USD per million tokens.
+     *
+     *     Prices come from the workspace's plan, so they include its price overrides. A meter the plan
+     *     does not price is null.
+     */
+    LoopsServerlessPricing: {
+      /**
+       * Cost Per Million Uncached Prefill Tokens
+       * @description USD per million prompt tokens that miss the prefix cache.
+       * @example 0.15
+       */
+      cost_per_million_uncached_prefill_tokens: number | string | null;
+      /**
+       * Cost Per Million Cached Prefill Tokens
+       * @description USD per million prompt tokens served from the prefix cache.
+       * @example 0.03
+       */
+      cost_per_million_cached_prefill_tokens: number | string | null;
+      /**
+       * Cost Per Million Sample Tokens
+       * @description USD per million tokens the sampler generates.
+       * @example 0.6
+       */
+      cost_per_million_sample_tokens: number | string | null;
+      /**
+       * Cost Per Million Train Tokens
+       * @description USD per million tokens the trainer processes.
+       * @example 1.2
+       */
+      cost_per_million_train_tokens: number | string | null;
+    };
+    /**
      * SupportedModelV1
      * @description A model supported by the Loops server.
      */
@@ -8713,10 +9588,14 @@ export type components = {
       enabled: boolean;
       /**
        * Serverless
-       * @description Early access only. Whether this workspace can use serverless Loops for this model.
+       * @description Whether this workspace can use serverless Loops for this model.
+       */
+      serverless: boolean;
+      /**
+       * @description This workspace's current serverless prices for the model. Null unless 'serverless' is true and the workspace's plan prices the model.
        * @default null
        */
-      serverless: boolean | null;
+      serverless_pricing: components["schemas"]["LoopsServerlessPricing"] | null;
       /**
        * @description Why the model is not enabled, and what would change it. Present only when 'enabled' is false — an enabled model has nothing to explain. Read 'enabled' for the state; this is the detail behind it.
        * @default null
@@ -9029,9 +9908,15 @@ export type components = {
     LoopsCheckpoint: {
       /**
        * Checkpoint Id
-       * @description The ID of the checkpoint.
+       * @deprecated
+       * @description Deprecated: use `checkpoint_name`, which has the same value.
        */
       checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description The checkpoint's name, for example `checkpoint-500`. To refer to the checkpoint in a URL, use its `id`.
+       */
+      checkpoint_name: string;
       /**
        * Created At
        * Format: date-time
@@ -9068,7 +9953,7 @@ export type components = {
       sync_status: string | null;
       /**
        * Id
-       * @description The checkpoint ID.
+       * @description The checkpoint's unique ID, used in checkpoint URLs.
        */
       id: string;
       /** @description The immutable LoRA config used to save this checkpoint. Null means the checkpoint is unsupported and cannot be loaded. */
@@ -9393,9 +10278,15 @@ export type components = {
       run_id: string;
       /**
        * Checkpoint Id
-       * @description The name the checkpoint was saved under.
+       * @deprecated
+       * @description Deprecated: use `checkpoint_name`, which has the same value.
        */
       checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description The name the checkpoint was saved under.
+       */
+      checkpoint_name: string;
       /** @description Whether the checkpoint was loadable by the sampler or by the run. */
       target: components["schemas"]["TrainerCheckpointTarget"];
       /**
@@ -9475,7 +10366,7 @@ export type components = {
     SetLoopsCheckpointTtlRequest: {
       /**
        * Ttl Seconds
-       * @description Seconds from now until the checkpoint expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null removes the TTL, so the checkpoint is kept until you delete it.
+       * @description Seconds from now until the checkpoint expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null removes the TTL, so the checkpoint never expires.
        */
       ttl_seconds: number | null;
     };
@@ -10835,7 +11726,7 @@ export type components = {
         | null;
       /**
        * Bdn
-       * @description BDN configuration for read-only sealed volume mounts; supports mounts only
+       * @description BDN configuration: read-only sealed volume mounts, and Hot Load at /bdn on worker pods
        */
       bdn?: {
         [key: string]: unknown;
@@ -10982,7 +11873,7 @@ export type components = {
         | null;
       /**
        * Bdn
-       * @description BDN configuration for read-only sealed volume mounts; supports mounts only
+       * @description BDN configuration: read-only sealed volume mounts, and Hot Load at /bdn on worker pods
        */
       bdn?: {
         [key: string]: unknown;
@@ -12007,6 +12898,202 @@ export type components = {
       pagination: components["schemas"]["PaginationResponse"];
     };
     /**
+     * AccessAssignmentV1
+     * @description A role held by a user, service account, or directory group, for the organization or in a
+     *     team.
+     */
+    AccessAssignment: {
+      /**
+       * Id
+       * @description Unique identifier of the role assignment. Null for a built-in role held through organization or team membership.
+       */
+      id: string | null;
+      /** @description `ASSIGNMENT` for a role assignment, or `MEMBERSHIP` for a built-in role held as an organization or team member */
+      granted_via: components["schemas"]["AccessGrantedVia"];
+      /**
+       * Role Id
+       * @description ID of the role
+       */
+      role_id: string;
+      /**
+       * Role Name
+       * @description Name of the role
+       */
+      role_name: string;
+      /** @description Type of the subject that holds the role */
+      subject_type: components["schemas"]["AccessSubjectType"];
+      /**
+       * Subject Id
+       * @description ID of the user, service account, or directory group that holds the role
+       */
+      subject_id: string;
+      /**
+       * Subject Name
+       * @description Name of the user, service account, or directory group that holds the role
+       */
+      subject_name: string;
+      /**
+       * Team Id
+       * @description ID of the team the role applies in. Null for the organization.
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team the role applies in. Null for the organization.
+       */
+      team_name: string | null;
+      /**
+       * Resource Sets
+       * @description Sets of resources the role applies to. It applies to what any set matches, and a set matches what every resource in its `all_of` matches. Empty for every resource where it applies.
+       */
+      resource_sets: components["schemas"]["AccessResourceSet"][];
+      /**
+       * Created By
+       * @description ID of the user who assigned the role. Null for a role held through membership, or one no user assigned.
+       */
+      created_by: string | null;
+      /**
+       * Created At
+       * @description Time the role was assigned. Null for a role held through membership.
+       */
+      created_at: string | null;
+    };
+    /**
+     * AccessGrantedViaV1
+     * @description How a role is held.
+     * @enum {string}
+     */
+    AccessGrantedVia: "ASSIGNMENT" | "MEMBERSHIP";
+    /**
+     * AccessResourceSetV1
+     * @description A set of resources a role assignment applies to: what all of them match.
+     */
+    AccessResourceSet: {
+      /**
+       * All Of
+       * @description Resources the set matches together, every one of them: a resource, an environment of the team's models and chains, or a model or chain in an environment
+       */
+      all_of: components["schemas"]["AccessResource"][];
+    };
+    /**
+     * AccessResourceTypeV1
+     * @description Type of a resource a role assignment can select.
+     * @enum {string}
+     */
+    AccessResourceType:
+      | "CHAIN"
+      | "ENVIRONMENT"
+      | "GATEWAY_ENDPOINT"
+      | "GATEWAY_GROUP"
+      | "GATEWAY_KEY"
+      | "GRID_CONNECTION"
+      | "GRID_ROUTE"
+      | "LIBRARY_LISTING"
+      | "MODEL"
+      | "MODEL_API"
+      | "SANDBOX"
+      | "SECRET"
+      | "SERVICE_ACCOUNT"
+      | "TRAINING_LOOP"
+      | "TRAINING_PROJECT"
+      | "VOLUME"
+      | "WEBHOOK_SECRET";
+    /**
+     * AccessResourceV1
+     * @description A resource in a resource set: a resource, or an environment by name.
+     */
+    AccessResource: {
+      /** @description Type of the resource */
+      type: components["schemas"]["AccessResourceType"];
+      /**
+       * Identifier
+       * @description Unique identifier of the resource, such as a model's ID, or the name of the environment, such as `production`
+       */
+      identifier: string;
+    };
+    /**
+     * AccessSubjectTypeV1
+     * @description Who holds a role.
+     * @enum {string}
+     */
+    AccessSubjectType: "USER" | "SERVICE_ACCOUNT" | "DIRECTORY_GROUP";
+    /**
+     * EffectiveAccessGrantV1
+     * @description A place a permission is held: the organization, a team, or in it what one resource set
+     *     selects.
+     */
+    EffectiveAccessGrant: {
+      /**
+       * Team Id
+       * @description ID of the team. Null for the organization.
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team. Null for the organization.
+       */
+      team_name: string | null;
+      /**
+       * Resource Set
+       * @description The resource, environment, or resource in an environment the grant is limited to. Empty when it isn't limited.
+       */
+      resource_set: components["schemas"]["AccessResource"][];
+    };
+    /**
+     * EffectiveAccessPermissionV1
+     * @description A permission a user or service account holds, and where.
+     */
+    EffectiveAccessPermission: {
+      /**
+       * Name
+       * @description Name of the permission, such as `model.deployment.write`
+       */
+      name: string;
+      /**
+       * Display Name
+       * @description Short human-readable name
+       */
+      display_name: string;
+      /**
+       * Category
+       * @description Name of the permission's category, such as `model.deployment`
+       */
+      category: string;
+      /**
+       * Grants
+       * @description Where it's held, one entry for each place a role grants it
+       */
+      grants: components["schemas"]["EffectiveAccessGrant"][];
+    };
+    /**
+     * EffectiveAccessV1
+     * @description The roles a user or service account holds, and the permissions they grant it.
+     */
+    EffectiveAccess: {
+      /** @description `USER` or `SERVICE_ACCOUNT` */
+      subject_type: components["schemas"]["AccessSubjectType"];
+      /**
+       * Subject Id
+       * @description ID of the user or service account
+       */
+      subject_id: string;
+      /**
+       * Subject Name
+       * @description Name of the user or service account
+       */
+      subject_name: string;
+      /**
+       * Assignments
+       * @description Every role held: assigned to the user or service account, or to a directory group it is in, or held through organization or team membership
+       */
+      assignments: components["schemas"]["AccessAssignment"][];
+      /**
+       * Permissions
+       * @description Every permission held, and where. Null until fine-grained authorization decides your organization's requests.
+       */
+      permissions: components["schemas"]["EffectiveAccessPermission"][] | null;
+    };
+    /**
      * AwsAssumeRoleV1
      * @description AWS AssumeRole trust-policy inputs for the organization.
      */
@@ -12059,6 +13146,12 @@ export type components = {
        * @description Whether new team and organization API keys can be created. Existing keys keep working.
        */
       allow_service_account_api_keys: boolean;
+      /**
+       * Allow Team Admins To Manage Roles
+       * @description Whether team admins create, change, and delete their team's custom roles. When false, only organization admins do, and team admins still assign roles in their team. Null when custom roles aren't available to your organization, or you can't read its roles.
+       * @default null
+       */
+      allow_team_admins_to_manage_roles: boolean | null;
     };
     /**
      * UpdateOrganizationRequestV1
@@ -12075,6 +13168,11 @@ export type components = {
        * @description Whether new team and organization API keys can be created. Null is not accepted.
        */
       allow_service_account_api_keys?: boolean | null;
+      /**
+       * Allow Team Admins To Manage Roles
+       * @description Whether team admins create, change, and delete their team's custom roles. Needs `access.role.write` for the organization. Null is not accepted.
+       */
+      allow_team_admins_to_manage_roles?: boolean | null;
     };
     /**
      * ServiceAccountPresetPermissionsV1
@@ -12156,8 +13254,11 @@ export type components = {
        * @default null
        */
       team_id: string | null;
-      /** @description What the service account may do. Temporary; may be removed once fine-grained access control is available. */
-      preset_permissions: components["schemas"]["ServiceAccountPresetPermissions"];
+      /**
+       * @description What the service account may do. Null when its access comes from its role assignments instead. Temporary; may be removed once fine-grained access control is available.
+       * @default null
+       */
+      preset_permissions: components["schemas"]["ServiceAccountPresetPermissions"] | null;
       /**
        * Disabled
        * @description Whether the account is disabled. A disabled account can't be used.
@@ -12251,8 +13352,8 @@ export type components = {
        * @description The team that owns the account. Omit for an organization account. Can't be changed.
        */
       team_id?: string | null;
-      /** @description What the service account may do. Can be changed later. Temporary; may be removed once fine-grained access control is available. */
-      preset_permissions: components["schemas"]["ServiceAccountPresetPermissionsRequest"];
+      /** @description What the service account may do. Can be changed later. Omit to give the account access through role assignments instead, where custom roles are enabled; its preset then can't be set later. Temporary; may be removed once fine-grained access control is available. */
+      preset_permissions?: components["schemas"]["ServiceAccountPresetPermissionsRequest"] | null;
     };
     /** DeletedServiceAccountV1 */
     DeletedServiceAccount: {
@@ -12284,10 +13385,10 @@ export type components = {
       description?: string | null;
       /**
        * Disabled
-       * @description Disable the account to stop it being used, or enable it again
+       * @description Disable the account to stop it being used, or enable it again. Disabling the account permanently revokes its access tokens.
        */
       disabled?: boolean | null;
-      /** @description Replaces the account's access as a whole. Temporary; may be removed once fine-grained access control is available. */
+      /** @description Replaces the account's access as a whole. Refused for an account whose access comes from its role assignments. Temporary; may be removed once fine-grained access control is available. */
       preset_permissions?: components["schemas"]["ServiceAccountPresetPermissionsRequest"] | null;
     };
     /**
@@ -12335,6 +13436,49 @@ export type components = {
       items: components["schemas"]["PredefinedIdentityProvider"][];
     };
     /**
+     * CustomIdentityProviderConfigV1
+     * @description Settings of an identity provider an organization defines itself.
+     */
+    CustomIdentityProviderConfig: {
+      /**
+       * Issuer Url
+       * @description The `iss` claim of the provider's tokens, matched exactly. https on port 443, without a query; unique in the organization. Can't be changed.
+       */
+      issuer_url: string;
+      /** @description Where the provider's signing keys are */
+      jwks: components["schemas"]["IdentityProviderJwks"];
+    };
+    /**
+     * IdentityProviderJwksTypeV1
+     * @description How Baseten finds a custom identity provider's signing keys.
+     * @enum {string}
+     */
+    IdentityProviderJwksType: "DISCOVERY" | "EXPLICIT_URL" | "INLINE";
+    /**
+     * IdentityProviderJwksV1
+     * @description Where a custom identity provider's signing keys are. Replaced as a whole when changed.
+     */
+    IdentityProviderJwks: {
+      /** @description `DISCOVERY` reads the issuer's `/.well-known/openid-configuration` and follows its `jwks_uri`, re-reading it as keys are refreshed. `EXPLICIT_URL` fetches `url`. `INLINE` uses `keys`, for an issuer Baseten can't reach; update them when they rotate. */
+      type: components["schemas"]["IdentityProviderJwksType"];
+      /**
+       * Url
+       * @description The JWK Set URL, for `EXPLICIT_URL` only: https on port 443, without a query, returning `application/json` or `application/jwk-set+json`.
+       * @default null
+       */
+      url: string | null;
+      /**
+       * Keys
+       * @description Public RSA or EC keys as JWKs, each with a different string `kid`, for `INLINE` only. Up to 10.
+       * @default null
+       */
+      keys:
+        | {
+            [key: string]: unknown;
+          }[]
+        | null;
+    };
+    /**
      * IdentityProviderV1
      * @description An OIDC issuer whose tokens the organization accepts for workload identity federation.
      */
@@ -12355,8 +13499,16 @@ export type components = {
        * @default null
        */
       description: string | null;
-      /** @description Settings of the predefined provider */
-      predefined: components["schemas"]["PredefinedIdentityProviderConfig"];
+      /**
+       * @description Settings of a predefined provider. Null for a custom one.
+       * @default null
+       */
+      predefined: components["schemas"]["PredefinedIdentityProviderConfig"] | null;
+      /**
+       * @description Settings of a custom provider. Null for a predefined one.
+       * @default null
+       */
+      custom: components["schemas"]["CustomIdentityProviderConfig"] | null;
       /**
        * Created By
        * @description ID of the user who added the provider
@@ -12403,6 +13555,24 @@ export type components = {
       pagination: components["schemas"]["PaginationResponse"];
     };
     /**
+     * IdentityProviderTypeV1
+     * @enum {string}
+     */
+    IdentityProviderType: "PREDEFINED" | "CUSTOM";
+    /**
+     * CreateCustomIdentityProviderConfigV1
+     * @description Settings of the custom identity provider to add.
+     */
+    CreateCustomIdentityProviderConfig: {
+      /**
+       * Issuer Url
+       * @description The `iss` claim of the provider's tokens, matched exactly. https on port 443, without a query; unique in the organization. Can't be changed.
+       */
+      issuer_url: string;
+      /** @description Where the provider's signing keys are */
+      jwks: components["schemas"]["RequestIdentityProviderJwks"];
+    };
+    /**
      * CreatePredefinedIdentityProviderConfigV1
      * @description Settings of the predefined identity provider to add.
      */
@@ -12416,13 +13586,35 @@ export type components = {
       issuer_url?: string | null;
     };
     /**
+     * RequestIdentityProviderJwksV1
+     * @description Where the custom identity provider's signing keys are.
+     */
+    RequestIdentityProviderJwks: {
+      /** @description `DISCOVERY` reads the issuer's `/.well-known/openid-configuration` and follows its `jwks_uri`, re-reading it as keys are refreshed. `EXPLICIT_URL` fetches `url`. `INLINE` uses `keys`, for an issuer Baseten can't reach; update them when they rotate. */
+      type: components["schemas"]["IdentityProviderJwksType"];
+      /**
+       * Url
+       * @description The JWK Set URL, for `EXPLICIT_URL` only: https on port 443, without a query, returning `application/json` or `application/jwk-set+json`.
+       */
+      url?: string | null;
+      /**
+       * Keys
+       * @description Public RSA or EC keys as JWKs, each with a different string `kid`, for `INLINE` only. Up to 10.
+       */
+      keys?:
+        | {
+            [key: string]: unknown;
+          }[]
+        | null;
+    };
+    /**
      * CreateIdentityProviderRequestV1
      * @description Request to add an identity provider.
      */
     CreateIdentityProviderRequest: {
       /**
        * Name
-       * @description Name, unique in the organization. Defaults to the provider's display name, so pass one when adding a second issuer of the same provider.
+       * @description Name, unique in the organization. Required for a custom provider. A predefined provider defaults to its display name, so pass one when adding a second issuer of the same provider.
        */
       name?: string | null;
       /**
@@ -12430,8 +13622,23 @@ export type components = {
        * @description Optional description
        */
       description?: string | null;
-      /** @description The predefined provider to add */
-      predefined: components["schemas"]["CreatePredefinedIdentityProviderConfig"];
+      /** @description The predefined provider to add. Pass this or `custom`. */
+      predefined?: components["schemas"]["CreatePredefinedIdentityProviderConfig"] | null;
+      /** @description The custom provider to add. Pass this or `predefined`. */
+      custom?: components["schemas"]["CreateCustomIdentityProviderConfig"] | null;
+    };
+    /**
+     * VerifyCustomIdentityProviderConfigV1
+     * @description Settings of the custom identity provider to check.
+     */
+    VerifyCustomIdentityProviderConfig: {
+      /**
+       * Issuer Url
+       * @description The `iss` claim of the provider's tokens, matched exactly
+       */
+      issuer_url: string;
+      /** @description Where the provider's signing keys are */
+      jwks: components["schemas"]["RequestIdentityProviderJwks"];
     };
     /**
      * VerifyPredefinedIdentityProviderConfigV1
@@ -12451,8 +13658,10 @@ export type components = {
      * @description Request to check an identity provider before adding it.
      */
     VerifyIdentityProviderRequest: {
-      /** @description The predefined provider to check, as you'd pass it when adding it */
-      predefined: components["schemas"]["VerifyPredefinedIdentityProviderConfig"];
+      /** @description The predefined provider to check, as you'd pass it when adding it. Pass this or `custom`. */
+      predefined?: components["schemas"]["VerifyPredefinedIdentityProviderConfig"] | null;
+      /** @description The custom provider to check, as you'd pass it when adding it. Pass this or `predefined`. */
+      custom?: components["schemas"]["VerifyCustomIdentityProviderConfig"] | null;
     };
     /**
      * VerificationV1
@@ -12485,6 +13694,14 @@ export type components = {
       deleted: boolean;
     };
     /**
+     * UpdateCustomIdentityProviderConfigV1
+     * @description Settings of a custom identity provider to change.
+     */
+    UpdateCustomIdentityProviderConfig: {
+      /** @description Where the provider's signing keys are; checked like when adding it */
+      jwks: components["schemas"]["RequestIdentityProviderJwks"];
+    };
+    /**
      * UpdateIdentityProviderRequestV1
      * @description Request to update an identity provider. Only the fields sent change.
      */
@@ -12499,6 +13716,8 @@ export type components = {
        * @description Description; null clears it
        */
       description?: string | null;
+      /** @description A custom provider's settings to change. A predefined provider's can't be changed. */
+      custom?: components["schemas"]["UpdateCustomIdentityProviderConfig"] | null;
     };
     /**
      * AccessTrustRuleV1
@@ -12720,6 +13939,430 @@ export type components = {
       service_account_id?: string | null;
     };
     /**
+     * AccessPermissionCategoryV1
+     * @description A group of related permissions, such as the permissions on model deployments.
+     */
+    AccessPermissionCategory: {
+      /**
+       * Name
+       * @description Name of the category, such as `model.deployment`. The names of its permissions start with it.
+       */
+      name: string;
+      /**
+       * Display Name
+       * @description Short human-readable name
+       */
+      display_name: string;
+      /**
+       * Description
+       * @description What the category covers
+       */
+      description: string;
+      /**
+       * Resource Types
+       * @description Types of resource a role assignment can select for these permissions, such as `MODEL`. Empty when assignments can't select resources for them.
+       */
+      resource_types: components["schemas"]["AccessResourceType"][];
+      /**
+       * Supports Environments
+       * @description Whether a role assignment can limit these permissions to environments
+       */
+      supports_environments: boolean;
+    };
+    /**
+     * AccessPermissionV1
+     * @description A permission roles can grant.
+     */
+    AccessPermission: {
+      /**
+       * Name
+       * @description Name of the permission, such as `model.deployment.write`. It starts with its category's name.
+       */
+      name: string;
+      /**
+       * Category
+       * @description Name of the permission's category, such as `model.deployment`
+       */
+      category: string;
+      /**
+       * Display Name
+       * @description Short human-readable name
+       */
+      display_name: string;
+      /**
+       * Description
+       * @description What the permission allows
+       */
+      description: string;
+      /**
+       * Role Kinds
+       * @description Kinds of custom role that can hold it: `ORGANIZATION`, `TEAM`, or both
+       */
+      role_kinds: components["schemas"]["AccessRoleKind"][];
+      /**
+       * Reserved
+       * @description Whether the permission is reserved for built-in admin roles. Custom roles can't hold it.
+       */
+      reserved: boolean;
+      /**
+       * Available
+       * @description Whether your organization has the features the permission needs. Custom roles can hold a permission only when it's available and not reserved.
+       */
+      available: boolean;
+    };
+    /**
+     * AccessRoleKindV1
+     * @description Where a role is assigned.
+     * @enum {string}
+     */
+    AccessRoleKind: "ORGANIZATION" | "TEAM" | "MEMBERSHIP";
+    /**
+     * AccessPermissionsV1
+     * @description Every permission and permission category.
+     */
+    AccessPermissions: {
+      /**
+       * Categories
+       * @description Every permission category
+       */
+      categories: components["schemas"]["AccessPermissionCategory"][];
+      /**
+       * Permissions
+       * @description Every permission, including those for features your organization doesn't have. Only `available` differs between organizations.
+       */
+      permissions: components["schemas"]["AccessPermission"][];
+    };
+    /**
+     * AccessRoleV1
+     * @description A set of permissions you assign to users, service accounts, and directory groups. Baseten
+     *     defines the built-in roles, and your organization defines its custom roles.
+     */
+    AccessRole: {
+      /**
+       * Id
+       * @description Unique identifier of the role. Built-in role IDs start with `baseten:`, such as `baseten:reader`.
+       */
+      id: string;
+      /**
+       * Name
+       * @description Name of the role
+       */
+      name: string;
+      /**
+       * Description
+       * @description Description of the role
+       */
+      description: string;
+      /**
+       * Built In
+       * @description Whether Baseten defines the role. Built-in roles are read-only.
+       */
+      built_in: boolean;
+      /** @description Where the role is assigned: `ORGANIZATION` roles for the whole organization, and `TEAM` roles in a team. `MEMBERSHIP` roles are built-in roles held only through organization membership, such as Admin and Creator, and can't be assigned. */
+      kind: components["schemas"]["AccessRoleKind"];
+      /**
+       * Team Id
+       * @description ID of the only team a team role can be assigned in. Null when any team can use it, and for other kinds of role.
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the only team a team role can be assigned in
+       */
+      team_name: string | null;
+    };
+    /**
+     * AccessRolesV1
+     * @description A page of roles.
+     */
+    AccessRoles: {
+      /**
+       * Items
+       * @description Items in this page.
+       */
+      items: components["schemas"]["AccessRole"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
+    };
+    /**
+     * CreateAccessRoleRequestV1
+     * @description A custom role to create.
+     */
+    CreateAccessRoleRequest: {
+      /**
+       * Name
+       * @description Name of the role, unique in your organization
+       */
+      name: string;
+      /** @description `ORGANIZATION` to assign the role for the whole organization, or `TEAM` to assign it in teams */
+      kind: components["schemas"]["AccessRoleKind"];
+      /**
+       * Team Id
+       * @description For a team role, ID of the only team it can be assigned in. Omit to let any team use it.
+       */
+      team_id?: string | null;
+      /**
+       * Description
+       * @description Description of the role
+       */
+      description?: string;
+      /**
+       * Permissions
+       * @description Names of the permissions the role grants
+       */
+      permissions?: string[];
+      /**
+       * Include Role Ids
+       * @description IDs of built-in roles whose permissions the role also grants, such as `baseten:reader`
+       */
+      include_role_ids?: string[];
+      /**
+       * Template Role Id
+       * @description ID of a built-in role whose current permissions to copy into `permissions` once, leaving out those the role's kind can't hold and those not available to your organization. Unlike `include_role_ids`, later changes to that role don't apply.
+       */
+      template_role_id?: string | null;
+    };
+    /**
+     * AccessRoleDetailV1
+     * @description A role, its permissions, and the built-in roles it includes.
+     */
+    AccessRoleDetail: {
+      /**
+       * Id
+       * @description Unique identifier of the role. Built-in role IDs start with `baseten:`, such as `baseten:reader`.
+       */
+      id: string;
+      /**
+       * Name
+       * @description Name of the role
+       */
+      name: string;
+      /**
+       * Description
+       * @description Description of the role
+       */
+      description: string;
+      /**
+       * Built In
+       * @description Whether Baseten defines the role. Built-in roles are read-only.
+       */
+      built_in: boolean;
+      /** @description Where the role is assigned: `ORGANIZATION` roles for the whole organization, and `TEAM` roles in a team. `MEMBERSHIP` roles are built-in roles held only through organization membership, such as Admin and Creator, and can't be assigned. */
+      kind: components["schemas"]["AccessRoleKind"];
+      /**
+       * Team Id
+       * @description ID of the only team a team role can be assigned in. Null when any team can use it, and for other kinds of role.
+       */
+      team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the only team a team role can be assigned in
+       */
+      team_name: string | null;
+      /**
+       * Permissions
+       * @description Names of the role's own permissions
+       */
+      permissions: string[];
+      /**
+       * Include Roles
+       * @description Built-in roles whose permissions this role also grants, including permissions Baseten adds to them later, each with the roles it includes
+       */
+      include_roles: components["schemas"]["AccessRoleDetail"][];
+    };
+    /**
+     * AccessRoleTombstoneV1
+     * @description A deleted custom role.
+     */
+    AccessRoleTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the deleted role
+       */
+      id: string;
+    };
+    /**
+     * UpdateAccessRoleRequestV1
+     * @description Changes to a custom role. Omitted fields are unchanged.
+     */
+    UpdateAccessRoleRequest: {
+      /**
+       * Name
+       * @description New name of the role
+       */
+      name?: string | null;
+      /**
+       * Description
+       * @description New description of the role
+       */
+      description?: string | null;
+      /**
+       * Permissions
+       * @description Names of permissions to add to the role
+       */
+      permissions?: string[];
+      /**
+       * Permissions To Delete
+       * @description Names of permissions to remove from the role
+       */
+      permissions_to_delete?: string[];
+      /**
+       * Include Role Ids
+       * @description IDs of built-in roles for the role to include
+       */
+      include_role_ids?: string[];
+      /**
+       * Include Role Ids To Delete
+       * @description IDs of built-in roles for the role to stop including
+       */
+      include_role_ids_to_delete?: string[];
+    };
+    /**
+     * AccessAssignmentsV1
+     * @description A page of role assignments.
+     */
+    AccessAssignments: {
+      /**
+       * Items
+       * @description Items in this page.
+       */
+      items: components["schemas"]["AccessAssignment"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
+    };
+    /**
+     * AccessResourceRequestV1
+     * @description A resource to select or check: a resource, or an environment by name.
+     */
+    AccessResourceRequest: {
+      /** @description Type of the resource */
+      type: components["schemas"]["AccessResourceType"];
+      /**
+       * Identifier
+       * @description Unique identifier of the resource, such as a model's ID, or the name of an environment, such as `production`, which needs no environment group
+       */
+      identifier: string;
+    };
+    /**
+     * AccessResourceSetRequestV1
+     * @description A set of resources to assign a role on: what all of them match.
+     */
+    AccessResourceSetRequest: {
+      /**
+       * All Of
+       * @description Resources the set matches together, every one of them: at most one resource and at most one environment, such as a model in `staging`
+       */
+      all_of: components["schemas"]["AccessResourceRequest"][];
+    };
+    /**
+     * CreateAccessAssignmentRequestV1
+     * @description A role to give a user, service account, or directory group.
+     */
+    CreateAccessAssignmentRequest: {
+      /**
+       * Role Id
+       * @description ID of the role to assign
+       */
+      role_id: string;
+      /** @description Type of the subject to give the role to */
+      subject_type: components["schemas"]["AccessSubjectType"];
+      /**
+       * Subject Id
+       * @description ID of the user, service account, or directory group to give the role to
+       */
+      subject_id: string;
+      /**
+       * Team Id
+       * @description ID of the team to assign a team role in. Omit for an organization role.
+       */
+      team_id?: string | null;
+      /**
+       * Resource Sets
+       * @description Sets of resources the role applies to. It applies to what any set matches, and a set matches what every resource in its `all_of` matches. For example, one set for a model in staging and another for a different model in production. An environment name no deployment uses yet applies once one does. Omit for every resource where the role applies.
+       */
+      resource_sets?: components["schemas"]["AccessResourceSetRequest"][] | null;
+    };
+    /**
+     * AccessAssignmentTombstoneV1
+     * @description A removed role assignment.
+     */
+    AccessAssignmentTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the removed role assignment
+       */
+      id: string;
+    };
+    /**
+     * AccessCheckV1
+     * @description A permission to check: for the organization, in a team, or where a resource set selects.
+     */
+    AccessCheck: {
+      /**
+       * Permission
+       * @description Name of the permission, such as `model.deployment.write`
+       */
+      permission: string;
+      /**
+       * Team Id
+       * @description ID of a team to check the permission in. To check whether you can create a resource, check its write permission in the team you create it in.
+       */
+      team_id?: string | null;
+      /**
+       * Resource Set
+       * @description Where to check the permission, as a role assignment's resource set selects it: at most one resource and at most one environment, such as a model in `staging`. With `team_id`, an environment alone checks the team's models and chains there. Omit `team_id` and `resource_set` to check the permission for the organization, and the environment to check it in every environment.
+       */
+      resource_set?: components["schemas"]["AccessResourceRequest"][];
+    };
+    /**
+     * CheckAccessRequestV1
+     * @description Permissions to check.
+     */
+    CheckAccessRequest: {
+      /**
+       * Checks
+       * @description Permissions to check, at most 100
+       */
+      checks: components["schemas"]["AccessCheck"][];
+    };
+    /**
+     * AccessCheckResultV1
+     * @description Whether you hold a permission where a check asked about it.
+     */
+    AccessCheckResult: {
+      /**
+       * Permission
+       * @description Name of the permission
+       */
+      permission: string;
+      /**
+       * Team Id
+       * @description ID of the team it was checked in, if any
+       */
+      team_id: string | null;
+      /**
+       * Resource Set
+       * @description Where it was checked, as the check named it; empty for a team or the organization
+       */
+      resource_set: components["schemas"]["AccessResource"][];
+      /**
+       * Allowed
+       * @description Whether you hold the permission there
+       */
+      allowed: boolean;
+    };
+    /**
+     * CheckAccessResponseV1
+     * @description Answers to permission checks.
+     */
+    CheckAccessResponse: {
+      /**
+       * Results
+       * @description One result per check, in the order you sent them
+       */
+      results: components["schemas"]["AccessCheckResult"][];
+    };
+    /**
      * TokenExchangeRequestV1
      * @description An RFC 8693 token exchange request naming the trust rule to check as its audience.
      */
@@ -12929,6 +14572,12 @@ export type components = {
        * @default false
        */
       chat_completions: boolean;
+      /**
+       * Gemini
+       * @description Gemini API `generateContent` support.
+       * @default false
+       */
+      gemini: boolean;
     };
     /** ExploreMetadataV1 */
     ExploreMetadata: {
@@ -13134,9 +14783,9 @@ export type components = {
       cost: components["schemas"]["ExploreCost"] | null;
       /**
        * Api Formats
-       * @description API formats the route supports, most preferred first: `chat_completions`, `messages`, `responses` for a BASETEN_MODEL_API target and `messages`, `responses`, `chat_completions` for any other target, keeping only the formats the route supports. Never empty.
+       * @description API formats the route supports, most preferred first: `messages`, `responses`, `chat_completions`, `gemini`, keeping only the formats the route supports. Never empty.
        */
-      api_formats: ("messages" | "responses" | "chat_completions")[];
+      api_formats: ("messages" | "responses" | "chat_completions" | "gemini")[];
     };
     /** GridRouteTargetBasetenModelAPIV1 */
     GridRouteTargetBasetenModelAPI: {
@@ -13876,6 +15525,12 @@ export type components = {
        * @description Name of the team secret holding the provider API key.
        */
       secret_name: string;
+      /**
+       * Region
+       * @description OpenAI region code for regional inference. Null or `all` denotes global inference.
+       * @default null
+       */
+      region: string | null;
     };
     /** GridConnectionConfigVertexV1 */
     GridConnectionConfigVertex: {
@@ -14064,6 +15719,12 @@ export type components = {
        * @example anthropic-key
        */
       secret_name: string;
+      /**
+       * Region
+       * @description OpenAI region code for regional inference, for example `us`. Null or `all` uses global inference.
+       * @example us
+       */
+      region?: string | null;
     };
     /** UpsertGridConnectionConfigVertexV1 */
     UpsertGridConnectionConfigVertex: {
@@ -15164,7 +16825,7 @@ export type components = {
     /** @description Filesystem configuration of a sandbox. The sandbox filesystem is held in memory, so files written count against the sandbox memory. */
     SandboxFilesystem: {
       /**
-       * @description Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 50%.
+       * @description Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 80%.
        * @example 80%
        */
       max_memory_usage?: string | number;
@@ -16043,7 +17704,7 @@ export type components = {
        * @example https://uploads.b10.run/images/base-image/20260916212658/source.zip?expires=2026-09-16T22%3A26%3A58Z&signature=demo-not-a-valid-upload-signature
        */
       upload_url?: string;
-      /** @description Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Present only with upload_url, when memory or volume was set. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque. */
+      /** @description Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Always present with upload_url. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque. */
       upload_headers?: {
         [key: string]: string;
       };
@@ -16148,7 +17809,7 @@ export type components = {
      * @description Result of cleaning up unused sandbox images.
      * @example {
      *       "deleted": 3,
-     *       "message": "Removed 3 unused image versions. Image versions used by active sandboxes were retained."
+     *       "message": "Successfully deleted 3 unused image(s)"
      *     }
      */
     CleanupSandboxImagesResponse: {
@@ -16159,7 +17820,7 @@ export type components = {
       deleted: number;
       /**
        * @description Human-readable cleanup result.
-       * @example Removed 3 unused image versions. Image versions used by active sandboxes were retained.
+       * @example Successfully deleted 3 unused image(s)
        */
       message: string;
       /**
@@ -16432,7 +18093,76 @@ export type components = {
       items: components["schemas"]["SandboxVolume"][];
       pagination: components["schemas"]["SandboxApiPagination"];
     };
+    /**
+     * @description Drive status, always uppercase.
+     * @example DEPLOYED
+     * @enum {string}
+     */
+    DriveStatus: "DEPLOYING" | "DEPLOYED" | "FAILED" | "DELETING";
+    /** @description Drive to create. Every field is optional. */
+    CreateDriveRequest: {
+      /**
+       * @description Drive name, unique in the team. Generated when omitted.
+       * @example shared-data
+       */
+      name?: string;
+      /**
+       * @description Region of the drive. Defaults to the default sandbox region.
+       * @example us-pdx-1
+       */
+      region?: string;
+      labels?: components["schemas"]["SandboxMetadataLabels"];
+    };
+    /** @description Drive fields to change. name and region cannot be changed. */
+    UpdateDriveRequest: {
+      /** @description Labels replacing all current labels, not merged with them. */
+      labels?: components["schemas"]["SandboxMetadataLabels"];
+    };
+    /** @description Drive. */
+    Drive: {
+      /**
+       * @description Drive name, used in drive_name path parameters.
+       * @example shared-data
+       */
+      readonly name: string;
+      /**
+       * @description Region of the drive.
+       * @example us-pdx-1
+       */
+      region: string;
+      status: components["schemas"]["DriveStatus"];
+      /** @description Labels. */
+      labels?: components["schemas"]["SandboxMetadataLabels"];
+      /**
+       * Format: date-time
+       * @example 2026-10-12T12:00:00Z
+       */
+      readonly created_at?: string;
+      /**
+       * Format: date-time
+       * @example 2026-10-12T12:00:00Z
+       */
+      readonly updated_at?: string;
+      /**
+       * @description User or service account that created the drive.
+       * @example sandbox-automation
+       */
+      readonly created_by?: string;
+      /**
+       * @description User or service account that last updated the drive.
+       * @example sandbox-automation
+       */
+      readonly updated_by?: string;
+    };
+    /** @description One page of drives. */
+    ListDrivesResponse: {
+      /** @description Resources on this page. */
+      items: components["schemas"]["Drive"][];
+      pagination: components["schemas"]["SandboxApiPagination"];
+    };
     GetVolumesParams: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Cursor
        * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
@@ -16450,6 +18180,8 @@ export type components = {
       namespace: string;
     };
     GetVolumesNamespacesParams: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Cursor
        * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
@@ -16462,6 +18194,8 @@ export type components = {
       limit?: number;
     };
     GetVolumesSyncsParams: {
+      /** @description Hosting to match; every hosting you can reach when omitted. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Cursor
        * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
@@ -16478,12 +18212,22 @@ export type components = {
        */
       ref?: string | null;
     };
+    GetVolumesVolumeNameParams: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
+    };
     GetVolumesVersionsParams: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Include Tombstoned
        * @description Whether to include deleted and expired versions. Such a version carries a TOMBSTONED lifecycle and stays restorable until its recovery deadline passes.
        */
       include_tombstoned?: boolean;
+    };
+    GetVolumesVersionsVolumeVersionParams: {
+      /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
     };
     GetTeamsParams: {
       /**
@@ -16491,6 +18235,23 @@ export type components = {
        * @description When set, returns only the team with this exact name, if any.
        */
       name?: string | null;
+    };
+    GetTeamsUsersParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of items to return.
+       */
+      limit?: number;
+      /**
+       * Direct Only
+       * @description When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin
+       */
+      direct_only?: boolean;
     };
     GetAuditLogsParams: {
       /**
@@ -17056,6 +18817,18 @@ export type components = {
        */
       limit?: number | null;
     };
+    GetTrainingProjectsJobsParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor from the pagination.cursor field of a previous response. Omit both cursor and limit to get every job in one response.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of jobs to return, newest first, up to 1000.
+       */
+      limit?: number | null;
+    };
     GetTrainingProjectsJobsLogsParams: {
       /**
        * Start Epoch Millis
@@ -17546,6 +19319,8 @@ export type components = {
       name?: string | null;
       /** @description Only this predefined provider's issuers */
       predefined_kind?: components["schemas"]["PredefinedIdentityProviderKind"] | null;
+      /** @description Only predefined or only custom providers */
+      type?: components["schemas"]["IdentityProviderType"] | null;
     };
     GetAccessTrustRulesParams: {
       /**
@@ -17578,6 +19353,64 @@ export type components = {
        * @description Only rules for this team's service accounts
        */
       team_id?: string | null;
+    };
+    GetAccessRolesParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of items to return.
+       */
+      limit?: number;
+      /**
+       * Team Id
+       * @description ID of a team. Lists only the roles available there: built-in roles and the team roles it can use.
+       */
+      team_id?: string | null;
+      /**
+       * Name
+       * @description Lists only the roles with this name
+       */
+      name?: string | null;
+    };
+    GetAccessRolesRoleIdParams: {
+      /**
+       * Team Id
+       * @description ID of a team. Gets the role only if `GET /v1/access/roles` lists it for that team, and checks your access in that team.
+       */
+      team_id?: string | null;
+    };
+    GetAccessAssignmentsParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of items to return.
+       */
+      limit?: number;
+      /**
+       * Team Id
+       * @description ID of a team. Lists only the assignments in it.
+       */
+      team_id?: string | null;
+      /**
+       * Role Id
+       * @description ID of a role. Lists only its assignments.
+       */
+      role_id?: string | null;
+      /** @description Lists only the assignments to this type of subject */
+      subject_type?: components["schemas"]["AccessSubjectType"] | null;
+      /**
+       * Subject Id
+       * @description ID of a user, service account, or directory group. Lists only its assignments.
+       */
+      subject_id?: string | null;
     };
     GetGatewayEventsParams: {
       /**
@@ -17865,8 +19698,6 @@ export type components = {
     GetSandboxParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
       team_id?: string;
-      /** @description Reveal environment variable values for workspace administrators. Defaults to false. Callers without the admin role receive masked values even when true. */
-      show_secrets?: boolean;
     };
     UpdateSandboxParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
@@ -17964,6 +19795,43 @@ export type components = {
       team_id?: string;
     };
     DeleteSandboxVolumeParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ListDrivesParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+      /**
+       * @description Opaque cursor from the previous page; omit for the first page.
+       * @example eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ
+       */
+      cursor?: string;
+      /**
+       * @description Maximum number of items to return.
+       * @example 20
+       */
+      limit?: number;
+      /**
+       * @description Search drive names. Search is applied before pagination.
+       * @example shared
+       */
+      q?: string;
+      /** @description Drive statuses. Repeat the query parameter for each status, for example status=DEPLOYED&status=FAILED. Unknown values are rejected. */
+      status?: components["schemas"]["DriveStatus"][];
+    };
+    CreateDriveParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    GetDriveParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    UpdateDriveParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    DeleteDriveParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
       team_id?: string;
     };
@@ -18181,6 +20049,7 @@ export type components = {
     secret_name: string;
     team_id: string;
     env_name: string;
+    user_id: string;
     model_id: string;
     deployment_id: string;
     replica_id: string;
@@ -18189,18 +20058,19 @@ export type components = {
     chainlet_id: string;
     training_project_id: string;
     training_job_id: string;
+    checkpoint_id: string;
     session_id: string;
     run_id: string;
     sampler_id: string;
-    checkpoint_id: string;
     api_key_prefix: string;
     model_api_name: string;
     user_defined_listing_id: string;
     version_tag: string;
-    user_id: string;
     service_account_id: string;
     identity_provider_id: string;
     trust_rule_id: string;
+    role_id: string;
+    assignment_id: string;
     route_id: string;
     connection_id: string;
     route_classifier_id: string;
@@ -18227,6 +20097,8 @@ export type components = {
     PreviewTokenName: string;
     /** @description Volume name returned by creation. */
     VolumeName: string;
+    /** @description Drive name returned by creation. */
+    DriveName: string;
     /** @description Image repository name. */
     SandboxImageName: string;
     /** @description Image tag name. */
@@ -18271,6 +20143,7 @@ export type VolumeTag = components["schemas"]["VolumeTag"];
 export type Volume = components["schemas"]["Volume"];
 export type VolumeVersionSummary = components["schemas"]["VolumeVersionSummary"];
 export type ListVolumesResponse = components["schemas"]["ListVolumesResponse"];
+export type VolumeHosting = components["schemas"]["VolumeHosting"];
 export type VolumeTokenScope = components["schemas"]["VolumeTokenScope"];
 export type CreateVolumeTokenRequest = components["schemas"]["CreateVolumeTokenRequest"];
 export type CreateVolumeTokenResponse = components["schemas"]["CreateVolumeTokenResponse"];
@@ -18328,6 +20201,16 @@ export type UpdateEnvironmentGroupManageAccess =
 export type UpdateEnvironmentGroupRequest = components["schemas"]["UpdateEnvironmentGroupRequest"];
 export type Team = components["schemas"]["Team"];
 export type Teams = components["schemas"]["Teams"];
+export type CreateTeamRequest = components["schemas"]["CreateTeamRequest"];
+export type TeamTombstone = components["schemas"]["TeamTombstone"];
+export type UpdateTeamRequest = components["schemas"]["UpdateTeamRequest"];
+export type TeamEffectiveRole = components["schemas"]["TeamEffectiveRole"];
+export type TeamRole = components["schemas"]["TeamRole"];
+export type TeamUser = components["schemas"]["TeamUser"];
+export type TeamUsers = components["schemas"]["TeamUsers"];
+export type CreateTeamUserRequest = components["schemas"]["CreateTeamUserRequest"];
+export type TeamUserTombstone = components["schemas"]["TeamUserTombstone"];
+export type UpdateTeamUserRequest = components["schemas"]["UpdateTeamUserRequest"];
 export type Region = components["schemas"]["Region"];
 export type Regions = components["schemas"]["Regions"];
 export type InstanceType = components["schemas"]["InstanceType"];
@@ -18401,6 +20284,14 @@ export type AuditLogEventChainletAutoscalingSettingsChanged =
   components["schemas"]["AuditLogEventChainletAutoscalingSettingsChanged"];
 export type AuditLogEventChainletInstanceTypeChanged =
   components["schemas"]["AuditLogEventChainletInstanceTypeChanged"];
+export type AuditLogEventCustomIdentityProviderConfig =
+  components["schemas"]["AuditLogEventCustomIdentityProviderConfig"];
+export type AuditLogEventCustomRoleCreated =
+  components["schemas"]["AuditLogEventCustomRoleCreated"];
+export type AuditLogEventCustomRoleDeleted =
+  components["schemas"]["AuditLogEventCustomRoleDeleted"];
+export type AuditLogEventCustomRoleUpdated =
+  components["schemas"]["AuditLogEventCustomRoleUpdated"];
 export type AuditLogEventDirectoryGroupRoleUpdated =
   components["schemas"]["AuditLogEventDirectoryGroupRoleUpdated"];
 export type AuditLogEventEnvironmentCreated =
@@ -18417,6 +20308,12 @@ export type AuditLogEventGatewayEndpointDeleted =
   components["schemas"]["AuditLogEventGatewayEndpointDeleted"];
 export type AuditLogEventGatewayEndpointUpdated =
   components["schemas"]["AuditLogEventGatewayEndpointUpdated"];
+export type AuditLogEventGridGuardrailCreated =
+  components["schemas"]["AuditLogEventGridGuardrailCreated"];
+export type AuditLogEventGridGuardrailDeleted =
+  components["schemas"]["AuditLogEventGridGuardrailDeleted"];
+export type AuditLogEventGridGuardrailUpdated =
+  components["schemas"]["AuditLogEventGridGuardrailUpdated"];
 export type AuditLogEventGridMachineUserCreated =
   components["schemas"]["AuditLogEventGridMachineUserCreated"];
 export type AuditLogEventGridMachineUserDeleted =
@@ -18450,6 +20347,8 @@ export type AuditLogEventModelDeploymentRetried =
 export type AuditLogEventModelPromotionControlAction =
   components["schemas"]["AuditLogEventModelPromotionControlAction"];
 export type AuditLogEventModelRenamed = components["schemas"]["AuditLogEventModelRenamed"];
+export type AuditLogEventOrganizationAccessSettingsUpdated =
+  components["schemas"]["AuditLogEventOrganizationAccessSettingsUpdated"];
 export type AuditLogEventOrganizationApiKeySettingsUpdated =
   components["schemas"]["AuditLogEventOrganizationApiKeySettingsUpdated"];
 export type AuditLogEventPredefinedIdentityProviderConfig =
@@ -18468,6 +20367,14 @@ export type AuditLogEventRequestBackpressureSettingsUpdate =
   components["schemas"]["AuditLogEventRequestBackpressureSettingsUpdate"];
 export type AuditLogEventRequireGroupBasedAdminsEnabled =
   components["schemas"]["AuditLogEventRequireGroupBasedAdminsEnabled"];
+export type AuditLogEventRoleAssignmentCreated =
+  components["schemas"]["AuditLogEventRoleAssignmentCreated"];
+export type AuditLogEventRoleAssignmentDeleted =
+  components["schemas"]["AuditLogEventRoleAssignmentDeleted"];
+export type AuditLogEventRoleAssignmentResourceSet =
+  components["schemas"]["AuditLogEventRoleAssignmentResourceSet"];
+export type AuditLogEventRoleAssignmentResource =
+  components["schemas"]["AuditLogEventRoleAssignmentResource"];
 export type AuditLogEventSecretDeleted = components["schemas"]["AuditLogEventSecretDeleted"];
 export type AuditLogEventSecretUpdated = components["schemas"]["AuditLogEventSecretUpdated"];
 export type AuditLogEventServiceAccountCreated =
@@ -18480,6 +20387,9 @@ export type AuditLogEventServiceAccountUpdated =
   components["schemas"]["AuditLogEventServiceAccountUpdated"];
 export type AuditLogEventSshCertificateSigned =
   components["schemas"]["AuditLogEventSshCertificateSigned"];
+export type AuditLogEventTeamCreated = components["schemas"]["AuditLogEventTeamCreated"];
+export type AuditLogEventTeamDeleted = components["schemas"]["AuditLogEventTeamDeleted"];
+export type AuditLogEventTeamUpdated = components["schemas"]["AuditLogEventTeamUpdated"];
 export type AuditLogEventTelemetryExportCreated =
   components["schemas"]["AuditLogEventTelemetryExportCreated"];
 export type AuditLogEventTelemetryExportDeleted =
@@ -18493,6 +20403,8 @@ export type AuditLogEventType = components["schemas"]["AuditLogEventType"];
 export type AuditLogEventUserInvited = components["schemas"]["AuditLogEventUserInvited"];
 export type AuditLogEventUserJoinedOrganization =
   components["schemas"]["AuditLogEventUserJoinedOrganization"];
+export type AuditLogEventUserRemovedFromTeam =
+  components["schemas"]["AuditLogEventUserRemovedFromTeam"];
 export type AuditLogEventUserRemoved = components["schemas"]["AuditLogEventUserRemoved"];
 export type AuditLogEventUserRoleUpdated = components["schemas"]["AuditLogEventUserRoleUpdated"];
 export type AuditLogEventUserTeamRoleUpdated =
@@ -18544,6 +20456,13 @@ export type PromoteRequest = components["schemas"]["PromoteRequest"];
 export type ActivateResponse = components["schemas"]["ActivateResponse"];
 export type DeactivateResponse = components["schemas"]["DeactivateResponse"];
 export type RetryDeploymentResponse = components["schemas"]["RetryDeploymentResponse"];
+export type HotLoadLoadingState = components["schemas"]["HotLoadLoadingState"];
+export type HotLoadReplica = components["schemas"]["HotLoadReplica"];
+export type HotLoadStatus = components["schemas"]["HotLoadStatus"];
+export type HotLoadIncrementalSnapshotMetadata =
+  components["schemas"]["HotLoadIncrementalSnapshotMetadata"];
+export type HotLoadRequest = components["schemas"]["HotLoadRequest"];
+export type HotLoadResponse = components["schemas"]["HotLoadResponse"];
 export type DownloadDeploymentResponse = components["schemas"]["DownloadDeploymentResponse"];
 export type DeploymentConfigResponse = components["schemas"]["DeploymentConfigResponse"];
 export type LogLevel = components["schemas"]["LogLevel"];
@@ -18697,6 +20616,8 @@ export type StopTrainingJobResponse = components["schemas"]["StopTrainingJobResp
 export type TrainingJobCheckpoint = components["schemas"]["TrainingJobCheckpoint"];
 export type GetTrainingJobCheckpointsResponse =
   components["schemas"]["GetTrainingJobCheckpointsResponse"];
+export type SetTrainingJobCheckpointTtlRequest =
+  components["schemas"]["SetTrainingJobCheckpointTtlRequest"];
 export type GetTrainingJobCheckpointFilesResponse =
   components["schemas"]["GetTrainingJobCheckpointFilesResponse"];
 export type AuthCode = components["schemas"]["AuthCode"];
@@ -18713,6 +20634,7 @@ export type OrderBy = components["schemas"]["OrderBy"];
 export type SearchTrainingJobsRequest = components["schemas"]["SearchTrainingJobsRequest"];
 export type SearchTrainingJobsResponse = components["schemas"]["SearchTrainingJobsResponse"];
 export type EnablementDetails = components["schemas"]["EnablementDetails"];
+export type LoopsServerlessPricing = components["schemas"]["LoopsServerlessPricing"];
 export type SupportedModel = components["schemas"]["SupportedModel"];
 export type GetLoopsCapabilitiesResponse = components["schemas"]["GetLoopsCapabilitiesResponse"];
 export type LoopsUseCase = components["schemas"]["LoopsUseCase"];
@@ -18852,6 +20774,15 @@ export type ToolCallUsageResponse = components["schemas"]["ToolCallUsageResponse
 export type ToolCallUsageDimension = components["schemas"]["ToolCallUsageDimension"];
 export type UserInfo = components["schemas"]["UserInfo"];
 export type UsersResponse = components["schemas"]["UsersResponse"];
+export type AccessAssignment = components["schemas"]["AccessAssignment"];
+export type AccessGrantedVia = components["schemas"]["AccessGrantedVia"];
+export type AccessResourceSet = components["schemas"]["AccessResourceSet"];
+export type AccessResourceType = components["schemas"]["AccessResourceType"];
+export type AccessResource = components["schemas"]["AccessResource"];
+export type AccessSubjectType = components["schemas"]["AccessSubjectType"];
+export type EffectiveAccessGrant = components["schemas"]["EffectiveAccessGrant"];
+export type EffectiveAccessPermission = components["schemas"]["EffectiveAccessPermission"];
+export type EffectiveAccess = components["schemas"]["EffectiveAccess"];
 export type AwsAssumeRole = components["schemas"]["AwsAssumeRole"];
 export type OrganizationInfo = components["schemas"]["OrganizationInfo"];
 export type UpdateOrganizationRequest = components["schemas"]["UpdateOrganizationRequest"];
@@ -18869,18 +20800,29 @@ export type PredefinedIdentityProviderKind =
   components["schemas"]["PredefinedIdentityProviderKind"];
 export type PredefinedIdentityProvider = components["schemas"]["PredefinedIdentityProvider"];
 export type PredefinedIdentityProviders = components["schemas"]["PredefinedIdentityProviders"];
+export type CustomIdentityProviderConfig = components["schemas"]["CustomIdentityProviderConfig"];
+export type IdentityProviderJwksType = components["schemas"]["IdentityProviderJwksType"];
+export type IdentityProviderJwks = components["schemas"]["IdentityProviderJwks"];
 export type IdentityProvider = components["schemas"]["IdentityProvider"];
 export type PredefinedIdentityProviderConfig =
   components["schemas"]["PredefinedIdentityProviderConfig"];
 export type IdentityProviders = components["schemas"]["IdentityProviders"];
+export type IdentityProviderType = components["schemas"]["IdentityProviderType"];
+export type CreateCustomIdentityProviderConfig =
+  components["schemas"]["CreateCustomIdentityProviderConfig"];
 export type CreatePredefinedIdentityProviderConfig =
   components["schemas"]["CreatePredefinedIdentityProviderConfig"];
+export type RequestIdentityProviderJwks = components["schemas"]["RequestIdentityProviderJwks"];
 export type CreateIdentityProviderRequest = components["schemas"]["CreateIdentityProviderRequest"];
+export type VerifyCustomIdentityProviderConfig =
+  components["schemas"]["VerifyCustomIdentityProviderConfig"];
 export type VerifyPredefinedIdentityProviderConfig =
   components["schemas"]["VerifyPredefinedIdentityProviderConfig"];
 export type VerifyIdentityProviderRequest = components["schemas"]["VerifyIdentityProviderRequest"];
 export type Verification = components["schemas"]["Verification"];
 export type DeletedIdentityProvider = components["schemas"]["DeletedIdentityProvider"];
+export type UpdateCustomIdentityProviderConfig =
+  components["schemas"]["UpdateCustomIdentityProviderConfig"];
 export type UpdateIdentityProviderRequest = components["schemas"]["UpdateIdentityProviderRequest"];
 export type AccessTrustRule = components["schemas"]["AccessTrustRule"];
 export type AccessTrustRules = components["schemas"]["AccessTrustRules"];
@@ -18888,6 +20830,25 @@ export type CreateAccessTrustRuleRequest = components["schemas"]["CreateAccessTr
 export type VerifyAccessTrustRuleRequest = components["schemas"]["VerifyAccessTrustRuleRequest"];
 export type DeletedAccessTrustRule = components["schemas"]["DeletedAccessTrustRule"];
 export type UpdateAccessTrustRuleRequest = components["schemas"]["UpdateAccessTrustRuleRequest"];
+export type AccessPermissionCategory = components["schemas"]["AccessPermissionCategory"];
+export type AccessPermission = components["schemas"]["AccessPermission"];
+export type AccessRoleKind = components["schemas"]["AccessRoleKind"];
+export type AccessPermissions = components["schemas"]["AccessPermissions"];
+export type AccessRole = components["schemas"]["AccessRole"];
+export type AccessRoles = components["schemas"]["AccessRoles"];
+export type CreateAccessRoleRequest = components["schemas"]["CreateAccessRoleRequest"];
+export type AccessRoleDetail = components["schemas"]["AccessRoleDetail"];
+export type AccessRoleTombstone = components["schemas"]["AccessRoleTombstone"];
+export type UpdateAccessRoleRequest = components["schemas"]["UpdateAccessRoleRequest"];
+export type AccessAssignments = components["schemas"]["AccessAssignments"];
+export type AccessResourceRequest = components["schemas"]["AccessResourceRequest"];
+export type AccessResourceSetRequest = components["schemas"]["AccessResourceSetRequest"];
+export type CreateAccessAssignmentRequest = components["schemas"]["CreateAccessAssignmentRequest"];
+export type AccessAssignmentTombstone = components["schemas"]["AccessAssignmentTombstone"];
+export type AccessCheck = components["schemas"]["AccessCheck"];
+export type CheckAccessRequest = components["schemas"]["CheckAccessRequest"];
+export type AccessCheckResult = components["schemas"]["AccessCheckResult"];
+export type CheckAccessResponse = components["schemas"]["CheckAccessResponse"];
 export type TokenExchangeRequest = components["schemas"]["TokenExchangeRequest"];
 export type TokenExchangeResponse = components["schemas"]["TokenExchangeResponse"];
 export type GatewayEventTokens = components["schemas"]["GatewayEventTokens"];
@@ -19080,11 +21041,20 @@ export type CreateSandboxVolumeRequest = components["schemas"]["CreateSandboxVol
 export type UpdateSandboxVolumeRequest = components["schemas"]["UpdateSandboxVolumeRequest"];
 export type SandboxVolume = components["schemas"]["SandboxVolume"];
 export type ListSandboxVolumesResponse = components["schemas"]["ListSandboxVolumesResponse"];
+export type DriveStatus = components["schemas"]["DriveStatus"];
+export type CreateDriveRequest = components["schemas"]["CreateDriveRequest"];
+export type UpdateDriveRequest = components["schemas"]["UpdateDriveRequest"];
+export type Drive = components["schemas"]["Drive"];
+export type ListDrivesResponse = components["schemas"]["ListDrivesResponse"];
 export type GetVolumesParams = components["schemas"]["GetVolumesParams"];
 export type GetVolumesNamespacesParams = components["schemas"]["GetVolumesNamespacesParams"];
 export type GetVolumesSyncsParams = components["schemas"]["GetVolumesSyncsParams"];
+export type GetVolumesVolumeNameParams = components["schemas"]["GetVolumesVolumeNameParams"];
 export type GetVolumesVersionsParams = components["schemas"]["GetVolumesVersionsParams"];
+export type GetVolumesVersionsVolumeVersionParams =
+  components["schemas"]["GetVolumesVersionsVolumeVersionParams"];
 export type GetTeamsParams = components["schemas"]["GetTeamsParams"];
+export type GetTeamsUsersParams = components["schemas"]["GetTeamsUsersParams"];
 export type GetAuditLogsParams = components["schemas"]["GetAuditLogsParams"];
 export type GetModelsParams = components["schemas"]["GetModelsParams"];
 export type GetTeamsModelsParams = components["schemas"]["GetTeamsModelsParams"];
@@ -19116,6 +21086,7 @@ export type GetChainsAuditLogsParams = components["schemas"]["GetChainsAuditLogs
 export type GetChainsDeploymentsChainletsLogsParams =
   components["schemas"]["GetChainsDeploymentsChainletsLogsParams"];
 export type GetTrainingProjectsParams = components["schemas"]["GetTrainingProjectsParams"];
+export type GetTrainingProjectsJobsParams = components["schemas"]["GetTrainingProjectsJobsParams"];
 export type GetTrainingProjectsJobsLogsParams =
   components["schemas"]["GetTrainingProjectsJobsLogsParams"];
 export type GetTrainingProjectsJobsMetricsParams =
@@ -19148,6 +21119,9 @@ export type GetServiceAccountsParams = components["schemas"]["GetServiceAccounts
 export type GetAccessIdentityProvidersParams =
   components["schemas"]["GetAccessIdentityProvidersParams"];
 export type GetAccessTrustRulesParams = components["schemas"]["GetAccessTrustRulesParams"];
+export type GetAccessRolesParams = components["schemas"]["GetAccessRolesParams"];
+export type GetAccessRolesRoleIdParams = components["schemas"]["GetAccessRolesRoleIdParams"];
+export type GetAccessAssignmentsParams = components["schemas"]["GetAccessAssignmentsParams"];
 export type GetGatewayEventsParams = components["schemas"]["GetGatewayEventsParams"];
 export type GetExploreMetadataParams = components["schemas"]["GetExploreMetadataParams"];
 export type GetGridRoutesParams = components["schemas"]["GetGridRoutesParams"];
@@ -19183,6 +21157,11 @@ export type CreateSandboxVolumeParams = components["schemas"]["CreateSandboxVolu
 export type GetSandboxVolumeParams = components["schemas"]["GetSandboxVolumeParams"];
 export type UpdateSandboxVolumeParams = components["schemas"]["UpdateSandboxVolumeParams"];
 export type DeleteSandboxVolumeParams = components["schemas"]["DeleteSandboxVolumeParams"];
+export type ListDrivesParams = components["schemas"]["ListDrivesParams"];
+export type CreateDriveParams = components["schemas"]["CreateDriveParams"];
+export type GetDriveParams = components["schemas"]["GetDriveParams"];
+export type UpdateDriveParams = components["schemas"]["UpdateDriveParams"];
+export type DeleteDriveParams = components["schemas"]["DeleteDriveParams"];
 export type ListImagesParams = components["schemas"]["ListImagesParams"];
 export type PushImageParams = components["schemas"]["PushImageParams"];
 export type CleanupImagesParams = components["schemas"]["CleanupImagesParams"];

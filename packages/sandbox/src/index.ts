@@ -103,6 +103,13 @@ export {
   type SandboxFileSystemWriteTreeRequest,
 } from "./sandbox/fs";
 export {
+  SandboxDrives,
+  type SandboxDriveListMountsRequest,
+  type SandboxDriveMount,
+  type SandboxDriveMountRequest,
+  type SandboxDriveUnmountRequest,
+} from "./sandbox/drives";
+export {
   SandboxPreviews,
   type SandboxPreviewCreateRequest,
   type SandboxPreviewCreateTokenRequest,
