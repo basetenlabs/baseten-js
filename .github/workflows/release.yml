@@ -1,35 +1,149 @@
 name: Release
 
+# Publishes every public package in packages/ to npm when a GitHub release is
+# published. Packages version in lockstep: release tag vX.Y.Z must equal every
+# public package's version.
+#
+# The build job has no OIDC token. It installs, builds and packs the packages
+# (pnpm pack rewrites workspace:* to exact versions) and uploads the tarballs.
+# The publish job is the only one with id-token: write. It runs no repository
+# or dependency code: it only downloads the tarballs and publishes them with
+# npm trusted publishing (OIDC) and provenance, from the npm-publish
+# environment. Versions already on npm are skipped. A prerelease version
+# (one containing "-") is published under the `next` dist-tag.
+
 on:
   release:
     types: [published]
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
+    name: Build packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: chainguard-actions/actions-checkout@59b7218bfc2eaabc464f1254f6e1dac5bda91d94 # v4.4.0
+      - uses: chainguard-actions/actions-checkout@v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: chainguard-actions/pnpm-action-setup@dbd76d4f034a197a459098e87afc6916ec671849 # v6.1.1
+      - uses: chainguard-actions/pnpm-action-setup@v6.1.1
 
-      - uses: chainguard-actions/actions-setup-node@031fc9bd73e651da81e6a7294b2af29e64d5f39c # v4.4.0
+      - uses: chainguard-actions/actions-setup-node@v4.4.0
         with:
           node-version: "26"
-          registry-url: "https://registry.npmjs.org"
 
-      - run: pnpm install --frozen-lockfile
+      - name: Check the release tag is on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Release $TAG points to a commit that is not on main"
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build
         run: pnpm run build
 
-      # Publishes every public package in dependency order, with workspace:*
-      # rewritten to exact versions, skipping private packages and versions
-      # already on npm, so bump versions before cutting a release. pnpm
-      # publishes natively with tokenless OIDC trusted publishing. The release
-      # checkout is a detached tag, so pnpm's branch check is skipped.
+      - name: Pack public packages
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          OUT: ${{ runner.temp }}/packages
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT"
+          pnpm -r --filter './packages/*' pack --pack-destination "$OUT"
+          for tarball in "$OUT"/*.tgz; do
+            manifest="$(tar -xOzf "$tarball" package/package.json)"
+            if [ "$(jq -r '.private // false' <<<"$manifest")" = "true" ]; then
+              rm "$tarball"
+              continue
+            fi
+            name="$(jq -r .name <<<"$manifest")"
+            version="$(jq -r .version <<<"$manifest")"
+            if [ "v$version" != "$TAG" ]; then
+              echo "::error::$name is $version, but the release tag is $TAG"
+              exit 1
+            fi
+            echo "$name@$version"
+            tar -tzf "$tarball"
+          done
+          if ! ls "$OUT"/*.tgz >/dev/null 2>&1; then
+            echo "::error::No public packages were packed"
+            exit 1
+          fi
+
+      - uses: chainguard-actions/actions-upload-artifact@v4.6.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      id-token: write # npm trusted publishing and provenance
+    # This job can publish to npm, so its actions are pinned to commit SHAs
+    # rather than version tags: a moved tag can't run here with the OIDC token.
+    steps:
+      - uses: chainguard-actions/actions-setup-node@031fc9bd73e651da81e6a7294b2af29e64d5f39c # v4.4.0
+        with:
+          node-version: "26"
+
+      - name: Check npm supports trusted publishing
+        run: |
+          set -euo pipefail
+          npm_version="$(npm --version)"
+          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -n1)" != 11.5.1 ]; then
+            echo "::error::npm $npm_version is older than 11.5.1"
+            exit 1
+          fi
+
+      - uses: chainguard-actions/actions-download-artifact@75db10217d80f4a4c7e15d54b2dd9adfc6c78f83 # v4.3.0
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      # Publish in dependency order: @basetenlabs/client before packages that
+      # depend on it.
       - name: Publish
-        run: pnpm publish -r --no-git-checks --provenance --access public
+        env:
+          DIR: ${{ runner.temp }}/packages
+        run: |
+          set -euo pipefail
+          ordered=()
+          for tarball in "$DIR"/*.tgz; do
+            case "$tarball" in
+              */basetenlabs-client-[0-9]*) ordered=("$tarball" ${ordered[@]+"${ordered[@]}"}) ;;
+              *) ordered+=("$tarball") ;;
+            esac
+          done
+          for tarball in "${ordered[@]}"; do
+            manifest="$(tar -xOzf "$tarball" package/package.json)"
+            name="$(jq -r .name <<<"$manifest")"
+            version="$(jq -r .version <<<"$manifest")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm; skipping"
+              continue
+            fi
+            case "$version" in
+              *-*) dist_tag=next ;;
+              *) dist_tag=latest ;;
+            esac
+            npm publish "$tarball" --provenance --access public --tag "$dist_tag" --ignore-scripts
+          done
