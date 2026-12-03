@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ManagementClient } from "@basetenlabs/client";
 import { SandboxClient, type SandboxInfo } from "@basetenlabs/sandbox";
 
 const API_KEY = process.env.BASETEN_E2E_TEST_API_KEY ?? "";
@@ -63,6 +64,15 @@ const debugFetch: typeof fetch = async (input, init) => {
 /** A client for the e2e env. */
 export function sandboxClient(): SandboxClient {
   return new SandboxClient({
+    apiKey: API_KEY,
+    baseUrlOverride: `https://api.${DOMAIN}`,
+    fetch: DEBUG ? debugFetch : undefined,
+  });
+}
+
+/** A management client for the e2e env. */
+export function managementClient(): ManagementClient {
+  return new ManagementClient({
     apiKey: API_KEY,
     baseUrlOverride: `https://api.${DOMAIN}`,
     fetch: DEBUG ? debugFetch : undefined,

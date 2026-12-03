@@ -9,6 +9,7 @@
     "test": "vitest run --disableConsoleIntercept"
   },
   "devDependencies": {
+    "@basetenlabs/client": "workspace:*",
     "@basetenlabs/sandbox": "workspace:*"
   }
 }

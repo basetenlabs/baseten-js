@@ -4,6 +4,7 @@ import type { ApiClient as SandboxApiClient } from "@basetenlabs/client/sandboxa
 import type { SandboxRetryOptions } from "../common";
 import { resolveRetryOptions } from "../retry";
 import { type SandboxContext, sandboxRequester } from "./context";
+import { SandboxDrives } from "./drives";
 import { SandboxFileSystem } from "./fs";
 import { SandboxPreviews } from "./previews";
 import { SandboxProcess } from "./process";
@@ -39,6 +40,7 @@ export class Sandbox {
   #fs?: SandboxFileSystem;
   #process?: SandboxProcess;
   #previews?: SandboxPreviews;
+  #drives?: SandboxDrives;
 
   /** @internal Built by {@link SandboxClient}. */
   constructor(options: SandboxOptions) {
@@ -109,9 +111,9 @@ export class Sandbox {
     }));
   }
 
-  /** Drive mounts in the sandbox. Not implemented yet. */
-  get drives() {
-    throw new Error("Sandbox.drives is not implemented yet");
+  /** Drives mounted in the sandbox. */
+  get drives(): SandboxDrives {
+    return (this.#drives ??= new SandboxDrives(this.#context));
   }
 
   /** Code editing helpers. Not implemented yet. */
