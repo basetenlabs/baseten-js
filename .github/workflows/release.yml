@@ -29,14 +29,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: chainguard-actions/actions-checkout@v4.4.0
+      - uses: chainguard-actions/actions-checkout@31bbccf724702f8a0dc7a3ed7db8fcca2066babc # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: chainguard-actions/pnpm-action-setup@v6.1.1
+      - uses: chainguard-actions/pnpm-action-setup@dbd76d4f034a197a459098e87afc6916ec671849 # v6.1.1
 
-      - uses: chainguard-actions/actions-setup-node@v4.4.0
+      - uses: chainguard-actions/actions-setup-node@031fc9bd73e651da81e6a7294b2af29e64d5f39c # v4.4.0
         with:
           node-version: "26"
 
@@ -84,7 +84,7 @@ jobs:
             exit 1
           fi
 
-      - uses: chainguard-actions/actions-upload-artifact@v4.6.2
+      - uses: chainguard-actions/actions-upload-artifact@61ae9717c37cd5ac5fcaa5599c0dab961d043ecc # v4.6.2
         with:
           name: packages
           path: ${{ runner.temp }}/packages/*.tgz
@@ -98,8 +98,6 @@ jobs:
     environment: npm-publish
     permissions:
       id-token: write # npm trusted publishing and provenance
-    # This job can publish to npm, so its actions are pinned to commit SHAs
-    # rather than version tags: a moved tag can't run here with the OIDC token.
     steps:
       - uses: chainguard-actions/actions-setup-node@031fc9bd73e651da81e6a7294b2af29e64d5f39c # v4.4.0
         with:

@@ -1,10 +1,9 @@
-# Actions come from Chainguard's hardened rebuilds (chainguard-actions/*),
-# referenced by exact version tag (e.g. @v4.4.0) and updated by Renovate.
-# Chainguard publishes rebuilds as new -rN tags rather than moving existing
-# ones. Any other third-party action must still be pinned to a commit SHA.
+# Every action, including Chainguard's hardened rebuilds (chainguard-actions/*),
+# must be pinned to a full commit SHA with its version in a comment
+# (e.g. @<sha> # v4.4.0). Chainguard moves version tags when it re-hardens a
+# release, so a tag is not a stable reference.
 rules:
   unpinned-uses:
     config:
       policies:
-        "chainguard-actions/*": ref-pin
         "*": hash-pin
