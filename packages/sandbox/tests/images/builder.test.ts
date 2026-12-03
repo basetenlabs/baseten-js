@@ -136,6 +136,21 @@ describe("ImageBuilder", () => {
     expect(ImageBuilder.fromRegistry("ghcr.io/blaxel-ai/sandbox:v1").dockerfile()).not.toContain(
       INJECTED[0],
     );
+    expect(
+      ImageBuilder.fromRegistry("debian:bookworm-slim")
+        .dockerfileLines("FROM --platform=linux/amd64 baseten/sandbox:main AS api")
+        .dockerfile(),
+    ).not.toContain(INJECTED[0]);
+  });
+
+  it("copies the sandbox API when the image name is only mentioned", () => {
+    for (const builder of [
+      base().runCommands("mkdir -p /opt/baseten/sandbox"),
+      base().label({ source: "docker.io/baseten/sandbox:main" }),
+      ImageBuilder.fromRegistry("example.com/baseten/sandbox-tools:v1"),
+    ]) {
+      expect(builder.dockerfile()).toContain(INJECTED[0]);
+    }
   });
 
   it("copies the sandbox API from the given image", () => {

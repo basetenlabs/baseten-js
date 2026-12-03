@@ -3,6 +3,8 @@ import type { ZipEntry } from "./zip";
 
 const DEFAULT_SANDBOX_API_IMAGE = "docker.io/baseten/sandbox:main";
 const SANDBOX_API_PATH = "/usr/local/bin/sandbox-api";
+const SANDBOX_API_BASE_IMAGE =
+  /^\s*FROM\s+(?:--\S+\s+)*(?:\S+\/)?(?:baseten|blaxel-ai)\/sandbox(?:[:@]\S*)?(?:\s|$)/im;
 
 // Names the build itself reads at the root of its context, so a context entry
 // must never take them.
@@ -98,9 +100,7 @@ export class ImageBuilder {
     const { baseImage, sandboxApiImage, instructions } = this.#state;
     const lines = [`FROM ${baseImage}`, ...instructions];
     const text = lines.join("\n");
-    if (
-      !["sandbox-api", "baseten/sandbox", "blaxel-ai/sandbox"].some((name) => text.includes(name))
-    ) {
+    if (!text.includes("sandbox-api") && !SANDBOX_API_BASE_IMAGE.test(text)) {
       lines.push(`COPY --from=${sandboxApiImage} /sandbox-api ${SANDBOX_API_PATH}`);
     }
     // Read from the lines rather than tracked by entrypoint(), so one written
