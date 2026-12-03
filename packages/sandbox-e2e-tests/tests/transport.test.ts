@@ -1,6 +1,6 @@
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
-import { e2eEnabled, sandboxClient, uniqueName } from "./harness";
+import { e2eEnabled, newSandboxClient, uniqueName } from "./harness";
 
 // The sandbox package resolves undici 8, which it only uses for HTTP/2 when
 // Node's bundled undici is 8 or newer too.
@@ -31,10 +31,11 @@ describe.runIf(e2eEnabled())("transport", () => {
     unsubscribe("undici:client:connected", onConnected);
   });
 
-  // Each client drops the harness's debug fetch, which would bypass the
-  // client's own transport selection.
+  // Each client is new, so its connections are made during the test, and drops
+  // the harness's debug fetch, which would bypass the client's own transport
+  // selection.
   it.runIf(nodeBundlesUndici8)("uses HTTP/2 on both planes by default", async () => {
-    const client = sandboxClient().withOptions({ fetch: undefined });
+    const client = newSandboxClient().withOptions({ fetch: undefined });
     const sandbox = await client.get({ name: sharedName });
     await sandbox.process.exec({ command: "true", waitForCompletion: true });
     expect(protocols.get(new URL(client.options.baseUrlOverride!).hostname)).toBe("h2");
@@ -42,7 +43,7 @@ describe.runIf(e2eEnabled())("transport", () => {
   });
 
   it.runIf(nodeBundlesUndici8)("reuses the connection after aborting a stream", async () => {
-    const client = sandboxClient().withOptions({ fetch: undefined });
+    const client = newSandboxClient().withOptions({ fetch: undefined });
     const sandbox = await client.get({ name: sharedName });
     const name = uniqueName();
     await sandbox.process.exec({
@@ -67,7 +68,7 @@ describe.runIf(e2eEnabled())("transport", () => {
   });
 
   it("leaves both planes to Node's own fetch when undici is off", async () => {
-    const client = sandboxClient().withOptions({ fetch: undefined, nodeUndici: false });
+    const client = newSandboxClient().withOptions({ fetch: undefined, nodeUndici: false });
     const sandbox = await client.get({ name: sharedName });
     await sandbox.process.exec({ command: "true", waitForCompletion: true });
     // Node's fetch uses HTTP/2 from Node 26 on, which bundles undici 8.
