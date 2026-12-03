@@ -915,6 +915,8 @@ export type components = {
         | components["schemas"]["VolumeSyncSourceBasetenTraining"];
       /** @description BDN volume being populated. */
       destination: components["schemas"]["VolumeSyncDestination"];
+      /** @description Where the destination volume is stored. The same destination ref under two hostings is two different volumes. */
+      hosting: components["schemas"]["VolumeHosting"];
       /**
        * Volume Version Id
        * @description Produced artifact identifier; null until the sync is ready.
@@ -1435,12 +1437,12 @@ export type components = {
      * @description What a token minted by POST /v1/token grants access to.
      * @enum {string}
      */
-    TokenScope: "sandboxes";
+    TokenScope: "sandboxes" | "drives";
     /** CreateTokenRequestV1 */
     CreateTokenRequest: {
       /**
        * Scopes
-       * @description What the token should grant access to. Only `sandboxes` is supported today; the token then authenticates against the sandbox API.
+       * @description What the token should grant access to: `sandboxes`, `drives`, or both.
        * @example [
        *       "sandboxes"
        *     ]
@@ -1645,6 +1647,13 @@ export type components = {
        */
       name: string;
       /**
+       * Icon
+       * @description Emoji icon of the team, if any
+       * @default null
+       * @example 🚀
+       */
+      icon: string | null;
+      /**
        * Default
        * @description Whether this is the default team for the organization
        */
@@ -1666,6 +1675,179 @@ export type components = {
        * @description A list of teams
        */
       teams: components["schemas"]["Team"][];
+    };
+    /**
+     * CreateTeamRequestV1
+     * @description Request to create a team.
+     */
+    CreateTeamRequest: {
+      /**
+       * Name
+       * @description Name of the team, unique among the organization's teams
+       * @example ml-platform
+       */
+      name: string;
+      /**
+       * Icon
+       * @description Emoji icon of the team, up to 10 characters
+       * @example 🚀
+       */
+      icon?: string | null;
+    };
+    /**
+     * TeamTombstoneV1
+     * @description A deleted team.
+     */
+    TeamTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the deleted team
+       */
+      id: string;
+      /**
+       * Name
+       * @description Name of the deleted team
+       */
+      name: string;
+    };
+    /**
+     * UpdateTeamRequestV1
+     * @description Request to update a team. Only the fields sent change.
+     */
+    UpdateTeamRequest: {
+      /**
+       * Name
+       * @description Name of the team, unique among the organization's teams
+       * @example ml-platform
+       */
+      name?: string | null;
+      /**
+       * Icon
+       * @description Emoji icon of the team, up to 10 characters; null clears it
+       * @example 🚀
+       */
+      icon?: string | null;
+    };
+    /**
+     * TeamEffectiveRoleV1
+     * @description The team role that applies to a user, or `ADMIN` for an organization admin.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     * @enum {string}
+     */
+    TeamEffectiveRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN" | "ADMIN";
+    /**
+     * TeamRoleV1
+     * @description A team role a user can be given.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     * @enum {string}
+     */
+    TeamRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN";
+    /**
+     * TeamUserV1
+     * @description A user's access to a team.
+     */
+    TeamUser: {
+      /**
+       * Team Id
+       * @description Unique identifier of the team
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team
+       */
+      team_name: string;
+      /**
+       * User Id
+       * @description Unique identifier of the user
+       */
+      user_id: string;
+      /**
+       * User Name
+       * @description Name of the user, or their email address when they have no name
+       */
+      user_name: string | null;
+      /**
+       * User Email
+       * @description Email address of the user
+       */
+      user_email: string | null;
+      /** @description Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      direct_team_role: components["schemas"]["TeamRole"] | null;
+      /** @description Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      effective_team_role: components["schemas"]["TeamEffectiveRole"];
+    };
+    /**
+     * TeamUsersV1
+     * @description A page of a team's users, ordered by user ID.
+     */
+    TeamUsers: {
+      /**
+       * Items
+       * @description Items in this page.
+       */
+      items: components["schemas"]["TeamUser"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
+    };
+    /**
+     * CreateTeamUserRequestV1
+     * @description Request to add a user to a team.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     */
+    CreateTeamUserRequest: {
+      /**
+       * User Id
+       * @description ID of the user to add, from `GET /v1/users`
+       * @example 4kq2v9p
+       */
+      user_id: string;
+      /** @description Team role to give the user */
+      team_role: components["schemas"]["TeamRole"];
+    };
+    /**
+     * TeamUserTombstoneV1
+     * @description A user removed from a team.
+     */
+    TeamUserTombstone: {
+      /**
+       * Team Id
+       * @description Unique identifier of the team
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team
+       */
+      team_name: string;
+      /**
+       * User Id
+       * @description Unique identifier of the user
+       */
+      user_id: string;
+      /**
+       * User Name
+       * @description Name of the user, or their email address when they have no name
+       */
+      user_name: string | null;
+      /**
+       * User Email
+       * @description Email address of the user
+       */
+      user_email: string | null;
+    };
+    /**
+     * UpdateTeamUserRequestV1
+     * @description Request to change a user's team role.
+     *
+     *     Temporary; may be removed once fine-grained access control is available.
+     */
+    UpdateTeamUserRequest: {
+      /** @description Team role to give the user */
+      team_role: components["schemas"]["TeamRole"];
     };
     /**
      * RegionV1
@@ -2520,7 +2702,11 @@ export type components = {
         | components["schemas"]["AuditLogEventWebhookSigningSecretDeleted"]
         | components["schemas"]["AuditLogEventUserRoleUpdated"]
         | components["schemas"]["AuditLogEventUserTeamRoleUpdated"]
+        | components["schemas"]["AuditLogEventUserRemovedFromTeam"]
         | components["schemas"]["AuditLogEventUserRemoved"]
+        | components["schemas"]["AuditLogEventTeamCreated"]
+        | components["schemas"]["AuditLogEventTeamUpdated"]
+        | components["schemas"]["AuditLogEventTeamDeleted"]
         | components["schemas"]["AuditLogEventDirectoryGroupRoleUpdated"]
         | components["schemas"]["AuditLogEventRequireGroupBasedAdminsEnabled"]
         | components["schemas"]["AuditLogEventEnvironmentCreated"]
@@ -3088,6 +3274,12 @@ export type components = {
        * @default null
        */
       team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
       /**
        * Description
        * @description Null when the role was created without one.
@@ -4109,11 +4301,23 @@ export type components = {
        */
       subject_id: string;
       /**
+       * Subject Name
+       * @description Email of the user, or name of the service account or directory group, when the role was assigned.
+       * @default null
+       */
+      subject_name: string | null;
+      /**
        * Team Id
        * @description The team the role applies in. Null for organization roles.
        * @default null
        */
       team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
       /**
        * Resource Sets
        * @description When set, the role applies only to what any of these sets matches. A set matches what every resource in its `all_of` matches.
@@ -4135,6 +4339,11 @@ export type components = {
       /** Role Id */
       role_id: string;
       /**
+       * Role Name
+       * @default null
+       */
+      role_name: string | null;
+      /**
        * Subject Type
        * @description Who held the role: `user` or `directory_group`.
        */
@@ -4145,11 +4354,23 @@ export type components = {
        */
       subject_id: string;
       /**
+       * Subject Name
+       * @description Email of the user, or name of the service account or directory group, when the role was removed.
+       * @default null
+       */
+      subject_name: string | null;
+      /**
        * Team Id
        * @description The team the role applied in. Null for organization roles.
        * @default null
        */
       team_id: string | null;
+      /**
+       * Team Name
+       * @description Name of the team in `team_id`. Null when `team_id` is null.
+       * @default null
+       */
+      team_name: string | null;
     };
     /**
      * AuditLogEventRoleAssignmentResourceSetV1
@@ -4234,7 +4455,13 @@ export type components = {
        * @default null
        */
       owner_team_id: string | null;
-      preset_permissions: components["schemas"]["AuditLogEventServiceAccountPresetPermissions"];
+      /**
+       * @description Null when the account's access comes from its role assignments.
+       * @default null
+       */
+      preset_permissions:
+        | components["schemas"]["AuditLogEventServiceAccountPresetPermissions"]
+        | null;
     };
     /**
      * AuditLogEventServiceAccountDeletedV1
@@ -4324,17 +4551,79 @@ export type components = {
       expires_at: string;
     };
     /**
+     * AuditLogEventTeamCreatedV1
+     * @description A team was created.
+     */
+    AuditLogEventTeamCreated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_CREATED";
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventTeamDeletedV1
+     * @description A team was deleted.
+     */
+    AuditLogEventTeamDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_DELETED";
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+    };
+    /**
+     * AuditLogEventTeamUpdatedV1
+     * @description A team was updated.
+     */
+    AuditLogEventTeamUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_UPDATED";
+      /** Team Id */
+      team_id: string;
+      /**
+       * Team Name
+       * @description The team's name after the update.
+       */
+      team_name: string;
+      /**
+       * Changes
+       * @description The fields the update changed, keyed by field name.
+       */
+      changes: {
+        [key: string]: components["schemas"]["AuditFieldChange"];
+      };
+    };
+    /**
      * AuditLogEventTelemetryExportCreatedV1
      * @description A telemetry export configuration was created.
      */
     AuditLogEventTelemetryExportCreated: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
        */
       event_type: "TELEMETRY_EXPORT_CREATED";
+      /**
+       * Enroll Existing Deployments
+       * @description Whether this save asked to enroll the organization's existing deployments in metrics export. Enrollment runs in the background after the save.
+       */
+      enroll_existing_deployments: boolean;
     };
     /**
      * AuditLogEventTelemetryExportDeletedV1
@@ -4343,6 +4632,8 @@ export type components = {
     AuditLogEventTelemetryExportDeleted: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4358,6 +4649,8 @@ export type components = {
     AuditLogEventTelemetryExportUpdated: {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
+      /** Export Type */
+      export_type: ("logs" | "metrics") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4496,7 +4789,11 @@ export type components = {
       | "WEBHOOK_SIGNING_SECRET_DELETED"
       | "USER_ROLE_UPDATED"
       | "USER_TEAM_ROLE_UPDATED"
+      | "USER_REMOVED_FROM_TEAM"
       | "USER_REMOVED"
+      | "TEAM_CREATED"
+      | "TEAM_UPDATED"
+      | "TEAM_DELETED"
       | "DIRECTORY_GROUP_ROLE_UPDATED"
       | "REQUIRE_GROUP_BASED_ADMINS_ENABLED"
       | "ENVIRONMENT_CREATED"
@@ -4559,6 +4856,30 @@ export type components = {
       new_user_email: string;
       /** User Id */
       user_id: string;
+    };
+    /**
+     * AuditLogEventUserRemovedFromTeamV1
+     * @description A user was removed from a team.
+     */
+    AuditLogEventUserRemovedFromTeam: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "USER_REMOVED_FROM_TEAM";
+      /** User Id */
+      user_id: string;
+      /** User Email */
+      user_email: string;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+      /**
+       * Role Name
+       * @description The team role the user held.
+       */
+      role_name: string;
     };
     /**
      * AuditLogEventUserRemovedV1
@@ -4856,6 +5177,7 @@ export type components = {
       | "GRID"
       | "WEBHOOK_SIGNING_SECRETS"
       | "USER_MANAGEMENT"
+      | "TEAM_MANAGEMENT"
       | "DIRECTORY_GROUP_MANAGEMENT"
       | "SSH"
       | "TELEMETRY_EXPORT"
@@ -12672,7 +12994,6 @@ export type components = {
       | "SANDBOX"
       | "SECRET"
       | "SERVICE_ACCOUNT"
-      | "TRAINING_JOB"
       | "TRAINING_LOOP"
       | "TRAINING_PROJECT"
       | "VOLUME"
@@ -12933,8 +13254,11 @@ export type components = {
        * @default null
        */
       team_id: string | null;
-      /** @description What the service account may do. Temporary; may be removed once fine-grained access control is available. */
-      preset_permissions: components["schemas"]["ServiceAccountPresetPermissions"];
+      /**
+       * @description What the service account may do. Null when its access comes from its role assignments instead. Temporary; may be removed once fine-grained access control is available.
+       * @default null
+       */
+      preset_permissions: components["schemas"]["ServiceAccountPresetPermissions"] | null;
       /**
        * Disabled
        * @description Whether the account is disabled. A disabled account can't be used.
@@ -13028,8 +13352,8 @@ export type components = {
        * @description The team that owns the account. Omit for an organization account. Can't be changed.
        */
       team_id?: string | null;
-      /** @description What the service account may do. Can be changed later. Temporary; may be removed once fine-grained access control is available. */
-      preset_permissions: components["schemas"]["ServiceAccountPresetPermissionsRequest"];
+      /** @description What the service account may do. Can be changed later. Omit to give the account access through role assignments instead, where custom roles are enabled; its preset then can't be set later. Temporary; may be removed once fine-grained access control is available. */
+      preset_permissions?: components["schemas"]["ServiceAccountPresetPermissionsRequest"] | null;
     };
     /** DeletedServiceAccountV1 */
     DeletedServiceAccount: {
@@ -13064,7 +13388,7 @@ export type components = {
        * @description Disable the account to stop it being used, or enable it again. Disabling the account permanently revokes its access tokens.
        */
       disabled?: boolean | null;
-      /** @description Replaces the account's access as a whole. Temporary; may be removed once fine-grained access control is available. */
+      /** @description Replaces the account's access as a whole. Refused for an account whose access comes from its role assignments. Temporary; may be removed once fine-grained access control is available. */
       preset_permissions?: components["schemas"]["ServiceAccountPresetPermissionsRequest"] | null;
     };
     /**
@@ -14459,7 +14783,7 @@ export type components = {
       cost: components["schemas"]["ExploreCost"] | null;
       /**
        * Api Formats
-       * @description API formats the route supports, most preferred first: `chat_completions`, `messages`, `responses` for a BASETEN_MODEL_API target and `messages`, `responses`, `chat_completions`, `gemini` for any other target, keeping only the formats the route supports. Never empty.
+       * @description API formats the route supports, most preferred first: `messages`, `responses`, `chat_completions`, `gemini`, keeping only the formats the route supports. Never empty.
        */
       api_formats: ("messages" | "responses" | "chat_completions" | "gemini")[];
     };
@@ -16501,7 +16825,7 @@ export type components = {
     /** @description Filesystem configuration of a sandbox. The sandbox filesystem is held in memory, so files written count against the sandbox memory. */
     SandboxFilesystem: {
       /**
-       * @description Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 50%.
+       * @description Maximum memory the filesystem can use, as a percentage of the sandbox memory (e.g. "80%"), a size (e.g. "2Gi") or a number of Mi (e.g. 2048). Defaults to 80%.
        * @example 80%
        */
       max_memory_usage?: string | number;
@@ -17380,7 +17704,7 @@ export type components = {
        * @example https://uploads.b10.run/images/base-image/20260916212658/source.zip?expires=2026-09-16T22%3A26%3A58Z&signature=demo-not-a-valid-upload-signature
        */
       upload_url?: string;
-      /** @description Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Present only with upload_url, when memory or volume was set. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque. */
+      /** @description Headers the source archive upload must send, in addition to Content-Type, with exactly these names and values. Always present with upload_url. upload_url is signed for these headers, so storage rejects an upload that omits or changes them. Treat names and values as opaque. */
       upload_headers?: {
         [key: string]: string;
       };
@@ -17485,7 +17809,7 @@ export type components = {
      * @description Result of cleaning up unused sandbox images.
      * @example {
      *       "deleted": 3,
-     *       "message": "Removed 3 unused image versions. Image versions used by active sandboxes were retained."
+     *       "message": "Successfully deleted 3 unused image(s)"
      *     }
      */
     CleanupSandboxImagesResponse: {
@@ -17496,7 +17820,7 @@ export type components = {
       deleted: number;
       /**
        * @description Human-readable cleanup result.
-       * @example Removed 3 unused image versions. Image versions used by active sandboxes were retained.
+       * @example Successfully deleted 3 unused image(s)
        */
       message: string;
       /**
@@ -17870,6 +18194,8 @@ export type components = {
       limit?: number;
     };
     GetVolumesSyncsParams: {
+      /** @description Hosting to match; every hosting you can reach when omitted. */
+      hosting?: components["schemas"]["VolumeHosting"] | null;
       /**
        * Cursor
        * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
@@ -17909,6 +18235,23 @@ export type components = {
        * @description When set, returns only the team with this exact name, if any.
        */
       name?: string | null;
+    };
+    GetTeamsUsersParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of items to return.
+       */
+      limit?: number;
+      /**
+       * Direct Only
+       * @description When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin
+       */
+      direct_only?: boolean;
     };
     GetAuditLogsParams: {
       /**
@@ -19355,8 +19698,6 @@ export type components = {
     GetSandboxParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
       team_id?: string;
-      /** @description Reveal environment variable values for workspace administrators. Defaults to false. Callers without the admin role receive masked values even when true. */
-      show_secrets?: boolean;
     };
     UpdateSandboxParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
@@ -19708,6 +20049,7 @@ export type components = {
     secret_name: string;
     team_id: string;
     env_name: string;
+    user_id: string;
     model_id: string;
     deployment_id: string;
     replica_id: string;
@@ -19724,7 +20066,6 @@ export type components = {
     model_api_name: string;
     user_defined_listing_id: string;
     version_tag: string;
-    user_id: string;
     service_account_id: string;
     identity_provider_id: string;
     trust_rule_id: string;
@@ -19860,6 +20201,16 @@ export type UpdateEnvironmentGroupManageAccess =
 export type UpdateEnvironmentGroupRequest = components["schemas"]["UpdateEnvironmentGroupRequest"];
 export type Team = components["schemas"]["Team"];
 export type Teams = components["schemas"]["Teams"];
+export type CreateTeamRequest = components["schemas"]["CreateTeamRequest"];
+export type TeamTombstone = components["schemas"]["TeamTombstone"];
+export type UpdateTeamRequest = components["schemas"]["UpdateTeamRequest"];
+export type TeamEffectiveRole = components["schemas"]["TeamEffectiveRole"];
+export type TeamRole = components["schemas"]["TeamRole"];
+export type TeamUser = components["schemas"]["TeamUser"];
+export type TeamUsers = components["schemas"]["TeamUsers"];
+export type CreateTeamUserRequest = components["schemas"]["CreateTeamUserRequest"];
+export type TeamUserTombstone = components["schemas"]["TeamUserTombstone"];
+export type UpdateTeamUserRequest = components["schemas"]["UpdateTeamUserRequest"];
 export type Region = components["schemas"]["Region"];
 export type Regions = components["schemas"]["Regions"];
 export type InstanceType = components["schemas"]["InstanceType"];
@@ -20036,6 +20387,9 @@ export type AuditLogEventServiceAccountUpdated =
   components["schemas"]["AuditLogEventServiceAccountUpdated"];
 export type AuditLogEventSshCertificateSigned =
   components["schemas"]["AuditLogEventSshCertificateSigned"];
+export type AuditLogEventTeamCreated = components["schemas"]["AuditLogEventTeamCreated"];
+export type AuditLogEventTeamDeleted = components["schemas"]["AuditLogEventTeamDeleted"];
+export type AuditLogEventTeamUpdated = components["schemas"]["AuditLogEventTeamUpdated"];
 export type AuditLogEventTelemetryExportCreated =
   components["schemas"]["AuditLogEventTelemetryExportCreated"];
 export type AuditLogEventTelemetryExportDeleted =
@@ -20049,6 +20403,8 @@ export type AuditLogEventType = components["schemas"]["AuditLogEventType"];
 export type AuditLogEventUserInvited = components["schemas"]["AuditLogEventUserInvited"];
 export type AuditLogEventUserJoinedOrganization =
   components["schemas"]["AuditLogEventUserJoinedOrganization"];
+export type AuditLogEventUserRemovedFromTeam =
+  components["schemas"]["AuditLogEventUserRemovedFromTeam"];
 export type AuditLogEventUserRemoved = components["schemas"]["AuditLogEventUserRemoved"];
 export type AuditLogEventUserRoleUpdated = components["schemas"]["AuditLogEventUserRoleUpdated"];
 export type AuditLogEventUserTeamRoleUpdated =
@@ -20698,6 +21054,7 @@ export type GetVolumesVersionsParams = components["schemas"]["GetVolumesVersions
 export type GetVolumesVersionsVolumeVersionParams =
   components["schemas"]["GetVolumesVersionsVolumeVersionParams"];
 export type GetTeamsParams = components["schemas"]["GetTeamsParams"];
+export type GetTeamsUsersParams = components["schemas"]["GetTeamsUsersParams"];
 export type GetAuditLogsParams = components["schemas"]["GetAuditLogsParams"];
 export type GetModelsParams = components["schemas"]["GetModelsParams"];
 export type GetTeamsModelsParams = components["schemas"]["GetTeamsModelsParams"];

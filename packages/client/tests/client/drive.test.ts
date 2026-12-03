@@ -41,7 +41,7 @@ function driveServer(handler: (request: SentRequest, index: number) => Response)
     if (url.pathname === "/v1/token") {
       mints++;
       expect(request.headers.get("authorization")).toBe("Api-Key test-key");
-      expect(await request.json()).toEqual({ scopes: ["sandboxes"] });
+      expect(await request.json()).toEqual({ scopes: ["drives"] });
       return json(200, {
         token: `token-${mints}`,
         expires_at: new Date(Date.now() + 3_600_000).toISOString(),

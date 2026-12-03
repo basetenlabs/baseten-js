@@ -68,6 +68,8 @@ import type {
   CreateSandboxVolumeParams,
   CreateSandboxVolumeRequest,
   CreateServiceAccountRequest,
+  CreateTeamRequest,
+  CreateTeamUserRequest,
   CreateTokenRequest,
   CreateTrainingJobRequest,
   CreateTrainingJobResponse,
@@ -197,6 +199,7 @@ import type {
   GetTeamsLoopsSamplersParams,
   GetTeamsModelsParams,
   GetTeamsParams,
+  GetTeamsUsersParams,
   GetTrainingGpuCapacityResponse,
   GetTrainingJobCheckpointFilesResponse,
   GetTrainingJobCheckpointsResponse,
@@ -343,6 +346,10 @@ import type {
   SyncDeploymentPatchesRequest,
   SyncDeploymentPatchesResponse,
   Team,
+  TeamTombstone,
+  TeamUser,
+  TeamUserTombstone,
+  TeamUsers,
   Teams,
   TerminateReplicaResponse,
   Token,
@@ -387,6 +394,8 @@ import type {
   UpdateSandboxVolumeParams,
   UpdateSandboxVolumeRequest,
   UpdateServiceAccountRequest,
+  UpdateTeamRequest,
+  UpdateTeamUserRequest,
   UpdateTrainingJobRequest,
   UpdateTrainingJobResponse,
   UpsertSecretRequest,
@@ -966,6 +975,18 @@ export class ApiClient {
     });
   }
 
+  /** Deletes a team */
+  async deleteTeams(params: { team_id: string }): Promise<TeamTombstone> {
+    return this._doJson<TeamTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/teams/{}",
+      pathArgs: [params.team_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Deletes a secret by name */
   async deleteTeamsSecrets(params: {
     team_id: string;
@@ -975,6 +996,18 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/teams/{}/secrets/{}",
       pathArgs: [params.team_id, params.secret_name],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Removes a user from a team */
+  async deleteTeamsUsers(params: { team_id: string; user_id: string }): Promise<TeamUserTombstone> {
+    return this._doJson<TeamUserTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/teams/{}/users/{}",
+      pathArgs: [params.team_id, params.user_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -2716,6 +2749,33 @@ export class ApiClient {
     });
   }
 
+  /** Lists a team's users */
+  async getTeamsUsers(params: {
+    team_id: string;
+    params?: GetTeamsUsersParams;
+  }): Promise<TeamUsers> {
+    return this._doJson<TeamUsers>({
+      method: "GET",
+      pathFmt: "/v1/teams/{}/users",
+      pathArgs: [params.team_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a user on a team */
+  async getTeamsUsersUserId(params: { team_id: string; user_id: string }): Promise<TeamUser> {
+    return this._doJson<TeamUser>({
+      method: "GET",
+      pathFmt: "/v1/teams/{}/users/{}",
+      pathArgs: [params.team_id, params.user_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Gets training GPU capacity */
   async getTrainingCapacity(): Promise<GetTrainingGpuCapacityResponse> {
     return this._doJson<GetTrainingGpuCapacityResponse>({
@@ -3550,6 +3610,18 @@ export class ApiClient {
     });
   }
 
+  /** Updates a team */
+  async patchTeams(params: { team_id: string; request: UpdateTeamRequest }): Promise<Team> {
+    return this._doJson<Team>({
+      method: "PATCH",
+      pathFmt: "/v1/teams/{}",
+      pathArgs: [params.team_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Updates an environment group's restriction settings */
   async patchTeamsEnvironmentGroups(params: {
     team_id: string;
@@ -3560,6 +3632,22 @@ export class ApiClient {
       method: "PATCH",
       pathFmt: "/v1/teams/{}/environment_groups/{}",
       pathArgs: [params.team_id, params.env_name],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Changes a user's team role */
+  async patchTeamsUsers(params: {
+    team_id: string;
+    user_id: string;
+    request: UpdateTeamUserRequest;
+  }): Promise<TeamUser> {
+    return this._doJson<TeamUser>({
+      method: "PATCH",
+      pathFmt: "/v1/teams/{}/users/{}",
+      pathArgs: [params.team_id, params.user_id],
       query: null,
       body: params.request,
       errorCodes: null,
@@ -4564,6 +4652,18 @@ export class ApiClient {
     });
   }
 
+  /** Creates a team */
+  async postTeams(params: { request: CreateTeamRequest }): Promise<Team> {
+    return this._doJson<Team>({
+      method: "POST",
+      pathFmt: "/v1/teams",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Creates a team API key */
   async postTeamsApiKeys(params: {
     team_id: string;
@@ -4696,7 +4796,22 @@ export class ApiClient {
     });
   }
 
-  /** Creates a sandbox access token */
+  /** Adds a user to a team */
+  async postTeamsUsers(params: {
+    team_id: string;
+    request: CreateTeamUserRequest;
+  }): Promise<TeamUser> {
+    return this._doJson<TeamUser>({
+      method: "POST",
+      pathFmt: "/v1/teams/{}/users",
+      pathArgs: [params.team_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Creates a sandbox or drive access token */
   async postToken(params: { request: CreateTokenRequest }): Promise<Token> {
     return this._doJson<Token>({
       method: "POST",

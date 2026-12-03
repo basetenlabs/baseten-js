@@ -222,8 +222,6 @@ function driveInfoFromApi(drive: ApiDrive): DriveInfo {
 // The drive routes do not accept API keys directly, so their requests carry a
 // token minted through the management API. This mirrors the token source in
 // the sandbox package; keep the two in sync.
-//
-// TODO: Mint with a drive scope once the token endpoint has one.
 
 // Refresh this long before the token's stated expiry, to allow for clock skew
 // between this machine and the server, and for time spent in flight. Capped at
@@ -265,7 +263,7 @@ function driveTokenFetch(options: {
         headers: options.headers,
         fetch: (input, init) => base(input, { ...init, signal }),
       });
-      const minted = await api.postToken({ request: { scopes: ["sandboxes"] } });
+      const minted = await api.postToken({ request: { scopes: ["drives"] } });
       return { value: minted.token, expiresAtMs: Date.parse(minted.expires_at) };
     },
     refreshLeewayMs: DRIVE_TOKEN_EXPIRY_LEEWAY_MS,

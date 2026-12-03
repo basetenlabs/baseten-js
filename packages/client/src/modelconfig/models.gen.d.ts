@@ -179,6 +179,10 @@ export interface ModelConfig {
    * Deploy a custom Docker image that has its own HTTP server, without writing a Model class.
    */
   docker_server?: DockerServer | null;
+  /**
+   * Configure the metrics endpoint Baseten scrapes for metrics export.
+   */
+  metrics_endpoint?: MetricsEndpoint | null;
   model_cache?: ModelCache;
   weights?: Weights;
   bdn?: BDNConfig;
@@ -379,6 +383,10 @@ export interface Runtime {
    */
   is_websocket_endpoint?: boolean | null;
   health_checks?: HealthChecks;
+  /**
+   * GPU snapshot settings for this deployment.
+   */
+  gpu_snapshot?: GpuSnapshot | null;
   oidc?: OIDC;
   remote_ssh?: RemoteSSH;
   /**
@@ -422,6 +430,11 @@ export interface HealthChecks {
    * The time in seconds to wait for a model to start before marking it as unhealthy. Defaults to platform-determined value when not set.
    */
   startup_threshold_seconds?: number | null;
+  [k: string]: unknown;
+}
+export interface GpuSnapshot {
+  enabled?: boolean;
+  disable_restore?: boolean;
   [k: string]: unknown;
 }
 /**
@@ -513,9 +526,27 @@ export interface DockerServer {
    */
   no_build?: boolean | null;
   /**
-   * Do not install packages or rewrite the image entrypoint. Rejects requirements, requirements_file, system_packages, and build_commands. The base image must already contain them.
+   * Deploy the base image without a build. start_command runs through a start script that uses the image's sh. Rejects requirements, requirements_file, system_packages, and build_commands. Cannot be set together with no_build.
    */
-  rebuild_free?: boolean | null;
+  no_build_with_start_script?: boolean | null;
+  [k: string]: unknown;
+}
+/**
+ * Where Baseten scrapes your model's metrics endpoint for metrics export.
+ */
+export interface MetricsEndpoint {
+  /**
+   * The container port that serves metrics. Defaults to the model's serving port.
+   */
+  port?: number | null;
+  /**
+   * The URL path that serves metrics, starting with '/'. Defaults to '/metrics'.
+   */
+  path?: string | null;
+  /**
+   * If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it.
+   */
+  disable_scraping?: boolean;
   [k: string]: unknown;
 }
 export interface ModelRepo {
