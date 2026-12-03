@@ -61,13 +61,19 @@ const debugFetch: typeof fetch = async (input, init) => {
   }
 };
 
-/** A client for the e2e env. */
+// One client serves every test file, so a run mints one sandbox token instead
+// of one per file, staying under the token endpoint's rate limit. Files share
+// modules because the config turns off isolation.
+let sharedSandboxClient: SandboxClient | undefined;
+
+/** The client for the e2e env, shared by every test file. */
 export function sandboxClient(): SandboxClient {
-  return new SandboxClient({
+  sharedSandboxClient ??= new SandboxClient({
     apiKey: API_KEY,
     baseUrlOverride: `https://api.${DOMAIN}`,
     fetch: DEBUG ? debugFetch : undefined,
   });
+  return sharedSandboxClient;
 }
 
 /** A management client for the e2e env. */
