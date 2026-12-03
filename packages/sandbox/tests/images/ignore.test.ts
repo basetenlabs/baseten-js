@@ -14,6 +14,7 @@ describe("defaultImageIgnoreFile", () => {
     ["app/.env", true],
     [".env.local", true],
     [".envrc", true],
+    [".baseten", true],
     [".blaxel", true],
     [".env.build", true],
     ["app/.env.build", true],

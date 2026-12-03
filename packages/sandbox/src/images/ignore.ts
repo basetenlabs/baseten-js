@@ -44,6 +44,7 @@ export type ImageIgnoreFileProcessor = (
 
 // Left out at any depth by defaultImageIgnoreFile.
 const DEFAULT_IGNORED_NAMES = new Set([
+  ".baseten",
   ".blaxel",
   ".env.build",
   ".docker",
@@ -63,6 +64,7 @@ const DEFAULT_IGNORED_NAMES = new Set([
  * same as this `.dockerignore`:
  *
  * ```
+ * **\/.baseten
  * **\/.blaxel
  * **\/.env.build
  * **\/.docker

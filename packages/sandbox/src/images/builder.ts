@@ -1,8 +1,10 @@
 import { addDirectoryZipEntries, nodeFileSystem } from "./images";
 import type { ZipEntry } from "./zip";
 
-const DEFAULT_SANDBOX_API_IMAGE = "ghcr.io/blaxel-ai/sandbox:latest";
+const DEFAULT_SANDBOX_API_IMAGE = "docker.io/baseten/sandbox:main";
 const SANDBOX_API_PATH = "/usr/local/bin/sandbox-api";
+const SANDBOX_API_BASE_IMAGE =
+  /^\s*FROM\s+(?:--\S+\s+)*(?:\S+\/)?(?:baseten|blaxel-ai)\/sandbox(?:[:@]\S*)?(?:\s|$)/im;
 
 // Names the build itself reads at the root of its context, so a context entry
 // must never take them.
@@ -16,7 +18,7 @@ const SHELL_SAFE = /^[A-Za-z0-9._\-+=:/@~^*]+$/;
 export interface ImageBuilderFromRegistryOptions {
   /**
    * Image to copy the sandbox API binary from, when the Dockerfile does not
-   * bring it in itself. Defaults to `ghcr.io/blaxel-ai/sandbox:latest`.
+   * bring it in itself. Defaults to `docker.io/baseten/sandbox:main`.
    */
   sandboxApiImage?: string;
 }
@@ -98,7 +100,7 @@ export class ImageBuilder {
     const { baseImage, sandboxApiImage, instructions } = this.#state;
     const lines = [`FROM ${baseImage}`, ...instructions];
     const text = lines.join("\n");
-    if (!text.includes("sandbox-api") && !text.includes("blaxel-ai/sandbox")) {
+    if (!text.includes("sandbox-api") && !SANDBOX_API_BASE_IMAGE.test(text)) {
       lines.push(`COPY --from=${sandboxApiImage} /sandbox-api ${SANDBOX_API_PATH}`);
     }
     // Read from the lines rather than tracked by entrypoint(), so one written
