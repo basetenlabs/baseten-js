@@ -68,12 +68,17 @@ let sharedSandboxClient: SandboxClient | undefined;
 
 /** The client for the e2e env, shared by every test file. */
 export function sandboxClient(): SandboxClient {
-  sharedSandboxClient ??= new SandboxClient({
+  sharedSandboxClient ??= newSandboxClient();
+  return sharedSandboxClient;
+}
+
+/** A new client for the e2e env, with its own connections and token. */
+export function newSandboxClient(): SandboxClient {
+  return new SandboxClient({
     apiKey: API_KEY,
     baseUrlOverride: `https://api.${DOMAIN}`,
     fetch: DEBUG ? debugFetch : undefined,
   });
-  return sharedSandboxClient;
 }
 
 /** A management client for the e2e env. */
