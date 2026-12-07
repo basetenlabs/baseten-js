@@ -111,11 +111,26 @@ jobs:
           name: packages
           path: ${{ runner.temp }}/packages
 
-      # @basetenlabs/sandbox depends on @basetenlabs/client, so client goes first.
-      # Rerunning after a partial publish is safe: pnpm accepts a version that is
-      # already published only if the archive and provenance match.
-      - name: Publish @basetenlabs/client
-        run: pnpm publish "$RUNNER_TEMP/packages/basetenlabs-client.tgz" --provenance --access public --tag "$DIST_TAG" --ignore-scripts --no-git-checks
-
-      - name: Publish @basetenlabs/sandbox
-        run: pnpm publish "$RUNNER_TEMP/packages/basetenlabs-sandbox.tgz" --provenance --access public --tag "$DIST_TAG" --ignore-scripts --no-git-checks
+      # @basetenlabs/sandbox depends on @basetenlabs/client, so client goes
+      # first. pnpm can't publish over a version npm already has, so a rerun
+      # after a partial publish skips a version that is already there with the
+      # same tarball, and fails if it is there with a different one.
+      - name: Publish
+        run: |
+          set -euo pipefail
+          publish() {
+            local name="$1" tarball="$RUNNER_TEMP/packages/$2.tgz" version published
+            version="$(tar -xzOf "$tarball" package/package.json | jq -r .version)"
+            published="$(curl -sf "https://registry.npmjs.org/${name/\//%2f}/$version" | jq -r .dist.integrity || true)"
+            if [ -n "$published" ]; then
+              if [ "$published" = "sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)" ]; then
+                echo "$name@$version is already published with this tarball, skipping"
+                return
+              fi
+              echo "::error::$name@$version is already published with a different tarball"
+              exit 1
+            fi
+            pnpm publish "$tarball" --provenance --access public --tag "$DIST_TAG" --ignore-scripts --no-git-checks
+          }
+          publish @basetenlabs/client basetenlabs-client
+          publish @basetenlabs/sandbox basetenlabs-sandbox
