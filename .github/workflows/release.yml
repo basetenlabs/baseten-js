@@ -1,35 +1,136 @@
 name: Release
 
+# Publishes @basetenlabs/client and @basetenlabs/sandbox to npm when a GitHub
+# release is published. The packages version in lockstep: release tag vX.Y.Z
+# must equal both package versions.
+#
+# The build job installs, builds and packs the packages (pnpm pack rewrites
+# workspace:* to exact versions) with no OIDC token. The publish job is the
+# only one with id-token: write, and it runs no dependency code or package
+# scripts: it publishes the packed tarballs with npm trusted publishing (OIDC)
+# and provenance, from the npm-publish environment. A prerelease version (one
+# containing "-") is published under the `next` dist-tag.
+
 on:
   release:
     types: [published]
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
+    name: Build packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      dist-tag: ${{ steps.version.outputs.dist-tag }}
     steps:
-      - uses: chainguard-actions/actions-checkout@59b7218bfc2eaabc464f1254f6e1dac5bda91d94 # v4.4.0
+      - uses: chainguard-actions/actions-checkout@31bbccf724702f8a0dc7a3ed7db8fcca2066babc # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: chainguard-actions/pnpm-action-setup@dbd76d4f034a197a459098e87afc6916ec671849 # v6.1.1
 
       - uses: chainguard-actions/actions-setup-node@031fc9bd73e651da81e6a7294b2af29e64d5f39c # v4.4.0
         with:
           node-version: "26"
-          registry-url: "https://registry.npmjs.org"
 
-      - run: pnpm install --frozen-lockfile
+      # A sanity check against tagging the wrong commit, not a security
+      # control: this file is read from the tagged commit.
+      - name: Check the release tag is on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Release $TAG points to a commit that is not on main"
+            exit 1
+          fi
+
+      - name: Check versions and choose the dist-tag
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          for pkg in client sandbox; do
+            version="$(jq -r .version "packages/$pkg/package.json")"
+            if [ "v$version" != "$TAG" ]; then
+              echo "::error::@basetenlabs/$pkg is $version, but the release tag is $TAG"
+              exit 1
+            fi
+          done
+          case "$TAG" in
+            *-*) echo "dist-tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "dist-tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build
         run: pnpm run build
 
-      # Publishes every public package in dependency order, with workspace:*
-      # rewritten to exact versions, skipping private packages and versions
-      # already on npm, so bump versions before cutting a release. pnpm
-      # publishes natively with tokenless OIDC trusted publishing. The release
-      # checkout is a detached tag, so pnpm's branch check is skipped.
+      - name: Pack
+        run: pnpm --filter @basetenlabs/client --filter @basetenlabs/sandbox pack --ignore-scripts --out "$RUNNER_TEMP/packages/%s.tgz"
+
+      - uses: chainguard-actions/actions-upload-artifact@61ae9717c37cd5ac5fcaa5599c0dab961d043ecc # v4.6.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    permissions:
+      id-token: write # npm trusted publishing and provenance
+    env:
+      DIST_TAG: ${{ needs.build.outputs.dist-tag }}
+    steps:
+      # Only package.json, so pnpm-action-setup can read packageManager.
+      - uses: chainguard-actions/actions-checkout@31bbccf724702f8a0dc7a3ed7db8fcca2066babc # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+
+      - uses: chainguard-actions/pnpm-action-setup@dbd76d4f034a197a459098e87afc6916ec671849 # v6.1.1
+
+      - uses: chainguard-actions/actions-download-artifact@75db10217d80f4a4c7e15d54b2dd9adfc6c78f83 # v4.3.0
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      # @basetenlabs/sandbox depends on @basetenlabs/client, so client goes
+      # first. pnpm can't publish over a version npm already has, so a rerun
+      # after a partial publish skips a version that is already there with the
+      # same tarball, and fails if it is there with a different one.
       - name: Publish
-        run: pnpm publish -r --no-git-checks --provenance --access public
+        run: |
+          set -euo pipefail
+          publish() {
+            local name="$1" tarball="$RUNNER_TEMP/packages/$2.tgz" version published
+            version="$(tar -xzOf "$tarball" package/package.json | jq -r .version)"
+            published="$(curl -sf "https://registry.npmjs.org/${name/\//%2f}/$version" | jq -r .dist.integrity || true)"
+            if [ -n "$published" ]; then
+              if [ "$published" = "sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)" ]; then
+                echo "$name@$version is already published with this tarball, skipping"
+                return
+              fi
+              echo "::error::$name@$version is already published with a different tarball"
+              exit 1
+            fi
+            pnpm publish "$tarball" --provenance --access public --tag "$DIST_TAG" --ignore-scripts --no-git-checks
+          }
+          publish @basetenlabs/client basetenlabs-client
+          publish @basetenlabs/sandbox basetenlabs-sandbox
