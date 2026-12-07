@@ -89,6 +89,68 @@ describe("InferenceClient", () => {
     expect(() => InferenceClient.defaultBaseUrl({})).toThrow("exactly one");
   });
 
+  const notHostLabelParts = [
+    "x.attacker.example/..",
+    "x.attacker.example?",
+    "x.attacker.example#",
+    "x@attacker.example",
+    "x:443/..",
+    "x.attacker.example\\",
+    "a.b",
+    "abc\n",
+    " abc",
+    "-abc",
+    "abc-",
+  ];
+
+  it.each([...notHostLabelParts, ""])("rejects the ID %j, which could change the host", (value) => {
+    expect(() => new InferenceClient({ apiKey: "test-key", modelId: value })).toThrow(
+      "modelId must contain only",
+    );
+    expect(() => new InferenceClient({ apiKey: "test-key", chainId: value })).toThrow(
+      "chainId must contain only",
+    );
+  });
+
+  it.each(notHostLabelParts)("rejects the environment %j, which could change the host", (value) => {
+    expect(
+      () => new InferenceClient({ apiKey: "test-key", modelId: "abc", environment: value }),
+    ).toThrow("environment must contain only");
+  });
+
+  it("treats an empty environment as none", () => {
+    expect(InferenceClient.defaultBaseUrl({ modelId: "abc", environment: "" })).toBe(
+      "https://model-abc.api.baseten.co",
+    );
+  });
+
+  it("accepts letters, digits and inner hyphens", () => {
+    expect(InferenceClient.defaultBaseUrl({ modelId: "Abc123", environment: "prod-us-2" })).toBe(
+      "https://model-Abc123-prod-us-2.api.baseten.co",
+    );
+  });
+
+  it("rejects a host label that is too long", () => {
+    const fits = "a".repeat(63 - "model-".length);
+    expect(InferenceClient.defaultBaseUrl({ modelId: fits })).toBe(
+      `https://model-${fits}.api.baseten.co`,
+    );
+    expect(() => InferenceClient.defaultBaseUrl({ modelId: `${fits}a` })).toThrow("longer than 63");
+    expect(() =>
+      InferenceClient.defaultBaseUrl({ modelId: "abc", environment: "e".repeat(54) }),
+    ).toThrow("longer than 63");
+  });
+
+  it("rejects IDs that are not strings", () => {
+    let calls = 0;
+    const shifty = { toString: () => (calls++ === 0 ? "abc" : "x.attacker.example/..") };
+    for (const value of [123, ["abc"], shifty]) {
+      expect(() => InferenceClient.defaultBaseUrl({ modelId: value as unknown as string })).toThrow(
+        "modelId must be a string",
+      );
+    }
+  });
+
   it("allows base url override", async () => {
     const { client, capture } = makeClient(
       200,

@@ -43,6 +43,27 @@ export interface InferenceClientOptions {
   headers?: Record<string, string>;
 }
 
+const HOST_LABEL_PART = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/;
+const MAX_HOST_LABEL_LENGTH = 63;
+
+/**
+ * Rejects a modelId, chainId or environment that holds anything a DNS label
+ * may not. The three are joined into one label of the inference host, so a
+ * ".", "/", "\\", "?", "#", "@" or ":" in one of them could move the request,
+ * and the credential sent with it, to another host.
+ */
+function checkHostLabelPart(name: string, value: string): string {
+  if (typeof value !== "string") {
+    throw new TypeError(`${name} must be a string, not ${typeof value}`);
+  }
+  if (!HOST_LABEL_PART.test(value)) {
+    throw new Error(
+      `${name} must contain only letters, digits and hyphens, and must not start or end with a hyphen: ${JSON.stringify(value)}`,
+    );
+  }
+  return value;
+}
+
 /** Client for the Baseten Inference API. */
 export class InferenceClient {
   private readonly _options: InferenceClientOptions;
@@ -51,7 +72,9 @@ export class InferenceClient {
   /**
    * Compute the default inference base URL.
    *
-   * Exactly one of modelId or chainId must be provided.
+   * Exactly one of modelId or chainId must be provided. modelId, chainId and
+   * environment may contain only letters, digits and hyphens, and together
+   * must fit in one host name label. An empty environment means none.
    */
   static defaultBaseUrl(options: {
     modelId?: string;
@@ -62,11 +85,20 @@ export class InferenceClient {
     if ((modelId == null) === (chainId == null)) {
       throw new Error("exactly one of modelId or chainId must be provided");
     }
-    const prefix = modelId != null ? `model-${modelId}` : `chain-${chainId}`;
-    if (environment != null) {
-      return `https://${prefix}-${environment}.api.baseten.co`;
+    let label =
+      modelId != null
+        ? `model-${checkHostLabelPart("modelId", modelId)}`
+        : `chain-${checkHostLabelPart("chainId", chainId!)}`;
+    // An empty environment means none, as in the Go client.
+    if (environment != null && environment !== "") {
+      label += `-${checkHostLabelPart("environment", environment)}`;
     }
-    return `https://${prefix}.api.baseten.co`;
+    if (label.length > MAX_HOST_LABEL_LENGTH) {
+      throw new Error(
+        `host label ${JSON.stringify(label)} is longer than ${MAX_HOST_LABEL_LENGTH} characters`,
+      );
+    }
+    return `https://${label}.api.baseten.co`;
   }
 
   constructor(options: InferenceClientOptions) {
