@@ -25,9 +25,17 @@ export default async function setup(project: TestProject): Promise<(() => Promis
   project.provide("sandboxName", name);
 
   // The name is known before creating, so even a partial create is removed.
-  // The original error is kept if removing fails too.
+  // The original error is kept if removing fails too. Vitest gives global
+  // setup no timeout, so the create has its own, turning a hang into an error
+  // that is cleaned up rather than one that runs until CI kills the job.
   try {
-    await client.create({ name, region: E2E_REGION, labels: E2E_LABELS, envs: SHARED_ENVS });
+    await client.create({
+      name,
+      region: E2E_REGION,
+      labels: E2E_LABELS,
+      envs: SHARED_ENVS,
+      callOptions: { signal: AbortSignal.timeout(120_000) },
+    });
     await waitDeployed(client, name);
   } catch (err) {
     try {
