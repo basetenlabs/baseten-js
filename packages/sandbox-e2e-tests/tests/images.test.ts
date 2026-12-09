@@ -38,15 +38,26 @@ describe.runIf(e2eEnabled())("ImageClient", () => {
         expect(pushed.name).toBe(imageName);
         expect(pushed.status).toBe("BUILT");
 
-        expect((await client.images.getInfo({ name: imageName })).status).toBe("BUILT");
+        const info = await client.images.getInfo({ name: imageName });
+        expect(info.status).toBe("BUILT");
+        expect(info.tagCount).toBeGreaterThan(0);
         const listed = [];
         for await (const image of client.images.list({ namePrefix: imageName })) {
           listed.push(image.name);
         }
         expect(listed).toEqual([imageName]);
-        const tags = [];
-        for await (const tag of client.images.listTags({ name: imageName })) tags.push(tag.name);
-        expect(tags.length).toBeGreaterThan(0);
+        // The tag list is eventually consistent, so right after a build it can
+        // briefly have fewer tags than the image.
+        const tagsDeadline = Date.now() + 30_000;
+        for (;;) {
+          const tags = [];
+          for await (const tag of client.images.listTags({ name: imageName })) tags.push(tag.name);
+          if (tags.length === info.tagCount) break;
+          if (Date.now() > tagsDeadline) {
+            throw new Error(`listed ${tags.length} tags, want ${info.tagCount}`);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
 
         sandboxCreated = true;
         await client.create({

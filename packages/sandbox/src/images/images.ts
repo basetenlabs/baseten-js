@@ -645,7 +645,11 @@ export class ImageClient {
     return imageInfoFromApi(image);
   }
 
-  /** Lists an image's versions, fetching further pages as iteration reaches them. */
+  /**
+   * Lists an image's versions, fetching further pages as iteration reaches them.
+   * The listing is eventually consistent, so right after a push it may briefly be
+   * missing versions that {@link ImageInfo.tagCount} already counts.
+   */
   async *listTags(request: ImageListTagsRequest): AsyncGenerator<ImageTagInfo, void, undefined> {
     const signal = request.callOptions?.signal;
     const tags = paginate("image tag list", (cursor) =>
