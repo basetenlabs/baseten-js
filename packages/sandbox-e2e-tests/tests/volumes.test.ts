@@ -1,5 +1,5 @@
 import { SandboxApiError, type Sandbox, type VolumeInfo } from "@basetenlabs/sandbox";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   E2E_LABELS,
   E2E_REGION,
@@ -17,7 +17,9 @@ const VOLUME_POLL_MS = 200;
 describe.runIf(e2eEnabled())("VolumeClient", () => {
   // Walks one volume through its life: CRUD, then mounted in a sandbox and
   // grown there.
-  it("creates, updates, mounts, grows, and deletes a volume", async () => {
+  // Vitest aborts the signal when the test times out, so a create still in
+  // flight then cannot finish after the cleanup has run.
+  it("creates, updates, mounts, grows, and deletes a volume", async ({ signal }) => {
     const client = sandboxClient();
     const volumes = client.volumes;
     const started = Date.now();
@@ -39,81 +41,10 @@ describe.runIf(e2eEnabled())("VolumeClient", () => {
         throw err;
       }
     };
-    let failure: { error: unknown } | undefined;
-    try {
-      volumeLive = true;
-      let labels = { ...E2E_LABELS, step: "create" };
-      const created = await volumes.create({
-        name: volumeName,
-        size: 512,
-        region: E2E_REGION,
-        labels,
-      });
-      expect([created.name, created.region]).toEqual([volumeName, E2E_REGION]);
-      // The server normalizes either size form to a size string.
-      expect(created.size).toBe("512Mi");
-      expect(created.attachedTo).toBeUndefined();
-      expect(created.createdBy).toBeTruthy();
-      expectWithinRun(started, created.createdAt);
-      let elapsed = await eventually("volume deployed", async () => {
-        const info = await volumes.getInfo({ name: volumeName });
-        expect(info.status).not.toBe("FAILED");
-        return info.status === "DEPLOYED";
-      });
-      console.log(`volume deployed ${elapsed}ms after create`);
-      expect((await volumes.getInfo({ name: volumeName })).labels).toEqual(labels);
-
-      const listed: VolumeInfo[] = [];
-      for await (const volume of volumes.list({ query: volumeName })) listed.push(volume);
-      // List omits labels.
-      expect(listed.filter((v) => v.name === volumeName).map((v) => v.labels)).toEqual([undefined]);
-      labels = { ...E2E_LABELS, step: "update" };
-      const updated = await volumes.update({ name: volumeName, labels });
-      expect([updated.size, updated.labels]).toEqual(["512Mi", labels]);
-      const shrunk = await volumes.update({ name: volumeName, size: 256 }).catch((err) => err);
-      expect(shrunk).toBeInstanceOf(SandboxApiError);
-      expect((shrunk as SandboxApiError).status).toBe(400);
-
-      const mount = { name: volumeName, mountPath: "/data" };
-      sandboxLive = true;
-      const sandbox = await client.create({
-        name: sandboxName,
-        region: E2E_REGION,
-        labels: E2E_LABELS,
-        volumes: [mount],
-      });
-      expect(sandbox.info.volumes).toEqual([{ ...mount, readOnly: false }]);
-      await waitDeployed(client, sandboxName);
-      expect((await volumes.getInfo({ name: volumeName })).attachedTo).toBe(sandboxName);
-      await sandbox.fs.write({ path: "/data/written.txt", content: "written" });
-      expect(await sandbox.fs.read({ path: "/data/written.txt" })).toBe("written");
-      const initial = await volumeMegabytes(sandbox);
-      console.log(`df reports ${initial} MB for a 512 MB volume`);
-
-      const mounted = await volumes.delete({ name: volumeName }).catch((err) => err);
-      expect(mounted).toBeInstanceOf(SandboxApiError);
-      expect((mounted as SandboxApiError).status).toBe(409);
-
-      expect((await volumes.update({ name: volumeName, size: "1Gi" })).size).toBe("1Gi");
-      elapsed = await eventually(
-        "sandbox sees the grown volume",
-        async () => (await volumeMegabytes(sandbox)) > initial,
-      );
-      console.log(`sandbox saw the grown volume ${elapsed}ms after update`);
-
-      await client.delete({ name: sandboxName });
-      sandboxLive = false;
-      elapsed = await eventually("volume deletable", deletable);
-      volumeLive = false;
-      console.log(`volume deletable ${elapsed}ms after sandbox delete`);
-      expect(deleted?.status).toBe("DELETING");
-    } catch (err) {
-      failure = { error: err };
-    }
-    // The sandbox goes first, since a mounted volume cannot be deleted. A
-    // cleanup failure is thrown only when the test itself passed, so it never
-    // hides the test's own failure.
-    try {
+    // Runs even when the test times out, unlike code after the test's own
+    // awaits, and its failure is reported alongside the test's. The sandbox
+    // goes first, since a mounted volume cannot be deleted.
+    onTestFinished(async () => {
       if (sandboxLive) {
         await client.delete({ name: sandboxName }).catch((err: unknown) => {
           if (!(err instanceof SandboxApiError && err.status === 404)) throw err;
@@ -124,11 +55,76 @@ describe.runIf(e2eEnabled())("VolumeClient", () => {
           if (!(err instanceof SandboxApiError && err.status === 404)) throw err;
         });
       }
-    } catch (cleanupErr) {
-      if (failure === undefined) throw cleanupErr;
-      console.log(`cleanup of ${volumeName} or ${sandboxName} failed too`, cleanupErr);
-    }
-    if (failure !== undefined) throw failure.error;
+    });
+
+    volumeLive = true;
+    let labels = { ...E2E_LABELS, step: "create" };
+    const created = await volumes.create({
+      name: volumeName,
+      size: 512,
+      region: E2E_REGION,
+      labels,
+      callOptions: { signal },
+    });
+    expect([created.name, created.region]).toEqual([volumeName, E2E_REGION]);
+    // The server normalizes either size form to a size string.
+    expect(created.size).toBe("512Mi");
+    expect(created.attachedTo).toBeUndefined();
+    expect(created.createdBy).toBeTruthy();
+    expectWithinRun(started, created.createdAt);
+    let elapsed = await eventually("volume deployed", async () => {
+      const info = await volumes.getInfo({ name: volumeName });
+      expect(info.status).not.toBe("FAILED");
+      return info.status === "DEPLOYED";
+    });
+    console.log(`volume deployed ${elapsed}ms after create`);
+    expect((await volumes.getInfo({ name: volumeName })).labels).toEqual(labels);
+
+    const listed: VolumeInfo[] = [];
+    for await (const volume of volumes.list({ query: volumeName })) listed.push(volume);
+    // List omits labels.
+    expect(listed.filter((v) => v.name === volumeName).map((v) => v.labels)).toEqual([undefined]);
+    labels = { ...E2E_LABELS, step: "update" };
+    const updated = await volumes.update({ name: volumeName, labels });
+    expect([updated.size, updated.labels]).toEqual(["512Mi", labels]);
+    const shrunk = await volumes.update({ name: volumeName, size: 256 }).catch((err) => err);
+    expect(shrunk).toBeInstanceOf(SandboxApiError);
+    expect((shrunk as SandboxApiError).status).toBe(400);
+
+    const mount = { name: volumeName, mountPath: "/data" };
+    sandboxLive = true;
+    const sandbox = await client.create({
+      name: sandboxName,
+      region: E2E_REGION,
+      labels: E2E_LABELS,
+      volumes: [mount],
+      callOptions: { signal },
+    });
+    expect(sandbox.info.volumes).toEqual([{ ...mount, readOnly: false }]);
+    await waitDeployed(client, sandboxName);
+    expect((await volumes.getInfo({ name: volumeName })).attachedTo).toBe(sandboxName);
+    await sandbox.fs.write({ path: "/data/written.txt", content: "written" });
+    expect(await sandbox.fs.read({ path: "/data/written.txt" })).toBe("written");
+    const initial = await volumeMegabytes(sandbox);
+    console.log(`df reports ${initial} MB for a 512 MB volume`);
+
+    const mounted = await volumes.delete({ name: volumeName }).catch((err) => err);
+    expect(mounted).toBeInstanceOf(SandboxApiError);
+    expect((mounted as SandboxApiError).status).toBe(409);
+
+    expect((await volumes.update({ name: volumeName, size: "1Gi" })).size).toBe("1Gi");
+    elapsed = await eventually(
+      "sandbox sees the grown volume",
+      async () => (await volumeMegabytes(sandbox)) > initial,
+    );
+    console.log(`sandbox saw the grown volume ${elapsed}ms after update`);
+
+    await client.delete({ name: sandboxName });
+    sandboxLive = false;
+    elapsed = await eventually("volume deletable", deletable);
+    volumeLive = false;
+    console.log(`volume deletable ${elapsed}ms after sandbox delete`);
+    expect(deleted?.status).toBe("DELETING");
   });
 });
 
