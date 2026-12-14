@@ -29,7 +29,7 @@ export interface SandboxPreviewInfo {
 
   /**
    * HTTPS URL serving the port. Requests to a private preview need a token
-   * from {@link SandboxPreviews.createToken}.
+   * from {@link SandboxPreviews.createToken}, which says how to send it.
    */
   url: string;
 
@@ -65,7 +65,7 @@ export interface SandboxPreviewTokenInfo {
   name: string;
 
   /**
-   * Value granting access. Append it to the preview URL as
+   * Value granting access. Append it to {@link SandboxPreviewInfo.url} as
    * `?preview_token=<token>`; the first request sets a cookie so a browser
    * can keep navigating without it.
    */
@@ -89,7 +89,10 @@ export interface SandboxPreviewCreateRequest {
   /** Returns the existing preview with this name, unchanged, instead of failing. */
   createIfNotExists?: boolean;
 
-  /** Makes the URL reachable without a token. Defaults to false, a private preview. */
+  /**
+   * Makes the URL reachable without a token from
+   * {@link SandboxPreviews.createToken}. Defaults to false, a private preview.
+   */
   public?: boolean;
 
   /** Headers added to every response the preview serves, such as CORS headers. */
@@ -326,7 +329,12 @@ export class SandboxPreviews {
     return previewInfoFromApi(preview);
   }
 
-  /** Creates a token granting access to a private preview. */
+  /**
+   * Creates a token granting access to a private preview. Append
+   * {@link SandboxPreviewTokenInfo.token} to {@link SandboxPreviewInfo.url} as
+   * `?preview_token=<token>`; the first request sets a cookie so a browser can
+   * keep navigating without it.
+   */
   async createToken(request: SandboxPreviewCreateTokenRequest): Promise<SandboxPreviewTokenInfo> {
     const sandboxName = this.#sandboxName();
     const token = await callControlPlane(() =>
@@ -347,6 +355,7 @@ export class SandboxPreviews {
    * Lists a private preview's tokens, including expired ones until the server
    * removes them, fetching further pages as iteration reaches them. A public
    * preview has no tokens, and the server rejects the call.
+   * {@link SandboxPreviewTokenInfo.token} says how to use one.
    */
   async *listTokens(
     request: SandboxPreviewListTokensRequest,
