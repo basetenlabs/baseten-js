@@ -152,6 +152,11 @@ describe("process webhooks", () => {
     await expect(verifySigned(raw)).rejects.toBeInstanceOf(SandboxWebhookError);
   });
 
+  it.each([NaN, -1, -Infinity])("refuses a maxAgeMs of %s", async (maxAgeMs) => {
+    // Even for a valid webhook, so a bad value cannot turn off the age check.
+    await expect(verifySigned(body(), { maxAgeMs })).rejects.toBeInstanceOf(RangeError);
+  });
+
   it("checks the age before parsing", async () => {
     // Too old and malformed: the age check answers first, so a replayed body
     // is never parsed.
@@ -172,6 +177,9 @@ describe("process webhooks", () => {
     ["a boolean exitCode", body({ exitCode: true })],
     ["an object sandbox", body({ sandbox: { name: "x" } })],
     ["a numeric pid", body({ pid: 42 })],
+    // Not a final status, so outside the event type.
+    ["a running status", body({ status: "running" })],
+    ["an unknown status", body({ status: "paused" })],
     ["a numeric completedAt", body({ completedAt: 1 })],
     ["a missing startedAt", body({ startedAt: undefined })],
     ["a string timestamp", body({ timestamp: "1800000000" })],

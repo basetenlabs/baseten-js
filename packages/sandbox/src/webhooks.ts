@@ -1,4 +1,4 @@
-import type { ProcessWebhookEvent } from "@basetenlabs/client/sandboxapi";
+import type { ProcessExitedEvent, ProcessWebhookEvent } from "@basetenlabs/client/sandboxapi";
 import { SandboxWebhookError } from "./errors";
 
 /**
@@ -32,7 +32,9 @@ export interface VerifyProcessWebhookEventRequest {
   /**
    * Reject a webhook whose timestamp is further than this many milliseconds
    * from now, in either direction, so a captured request cannot be replayed
-   * later. `Infinity` skips the check. Defaults to 5 minutes.
+   * later. `Infinity` skips the check. Defaults to 5 minutes. Any other
+   * value that is not a non-negative number, such as `NaN`, throws a
+   * `RangeError`.
    */
   maxAgeMs?: number;
 }
@@ -61,6 +63,13 @@ export interface SignProcessWebhookEventRequest {
 export async function verifyProcessWebhookEvent(
   request: VerifyProcessWebhookEventRequest,
 ): Promise<ProcessWebhookEvent> {
+  // Checked first, so a bad value can never turn off replay protection.
+  const maxAgeMs = request.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
+  if (!(maxAgeMs >= 0)) {
+    throw new RangeError(
+      `maxAgeMs must be a non-negative number or Infinity, got ${String(maxAgeMs)}`,
+    );
+  }
   const raw = toBytes(request.body);
   if (!(await signatureMatches(raw, request.signature, request.secret))) {
     throw new SandboxWebhookError("webhook signature does not match");
@@ -77,7 +86,7 @@ export async function verifyProcessWebhookEvent(
   const fields = payload as Record<string, unknown>;
   // Only the signed timestamp is read first, so an old or replayed webhook is
   // rejected before it is parsed.
-  checkAge(fields, request.maxAgeMs ?? DEFAULT_MAX_AGE_MS);
+  checkAge(fields, maxAgeMs);
   const kind = fields.type;
   if (typeof kind !== "string") throw new SandboxWebhookError("webhook has no event type");
   if (!Object.hasOwn(EVENT_CHECKS, kind)) {
@@ -117,13 +126,20 @@ const EVENT_CHECKS: {
       name: isString,
       command: isString,
       exitCode: Number.isInteger,
-      // Kept open, as process statuses are elsewhere, so a new status does
-      // not reject the whole event.
-      status: isString,
+      status: (value) => typeof value === "string" && Object.hasOwn(EXIT_STATUSES, value),
       startedAt: isString,
       completedAt: (value) => value === null || isString(value),
       timestamp: Number.isInteger,
     }),
+};
+
+// The final statuses the generated event type allows, keyed so that a status
+// added to the spec does not compile until it is listed here.
+const EXIT_STATUSES: Record<ProcessExitedEvent["status"], true> = {
+  completed: true,
+  failed: true,
+  killed: true,
+  stopped: true,
 };
 
 function firstProblem(
