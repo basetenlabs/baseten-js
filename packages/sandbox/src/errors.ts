@@ -131,6 +131,17 @@ export class SandboxProcessWaitTimeoutError extends Error {
 }
 
 /**
+ * A sandbox webhook that failed verification or could not be parsed. Answer
+ * the request with an error status and do not act on it.
+ */
+export class SandboxWebhookError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "SandboxWebhookError";
+  }
+}
+
+/**
  * A copy that did not complete, because the `cp` it runs in the sandbox
  * failed or was stopped.
  */

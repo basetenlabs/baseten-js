@@ -223,16 +223,23 @@ const SCHEMA_REF_PATTERN = /^#\/components\/schemas\/([\w.-]+)$/;
 /**
  * Removes component schemas not reachable from any operation. Reachability roots
  * are every schema $ref outside components/schemas (paths and the other
- * component sections); each reachable schema's own $refs are then followed
- * transitively.
+ * component sections) and every schema marked `x-intentional-orphan` (one no
+ * route references on purpose, such as a webhook body); each reachable schema's
+ * own $refs are then followed transitively.
  */
 function pruneUnusedSchemas(doc: Record<string, unknown>): void {
   const components = (doc.components ?? {}) as Record<string, unknown>;
   const schemas = (components.schemas ?? {}) as Record<string, unknown>;
 
-  // Roots: refs from paths and from component sections other than schemas.
+  // Roots: refs from paths and from component sections other than schemas,
+  // plus schemas kept on purpose.
   const roots = new Set<string>();
   collectSchemaRefs(doc.paths, roots);
+  for (const [name, schema] of Object.entries(schemas)) {
+    if ((schema as Record<string, unknown> | null)?.["x-intentional-orphan"] === true) {
+      roots.add(name);
+    }
+  }
   for (const [section, value] of Object.entries(components)) {
     if (section !== "schemas") collectSchemaRefs(value, roots);
   }

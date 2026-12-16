@@ -51,6 +51,10 @@ export type WeightsAuthMethod =
  */
 export type Weights = WeightsSource[];
 /**
+ * Whether to keep the initially resolved version pinned or watch for updates to the source tag or head. Watching requires a source without a digest.
+ */
+export type BDNUpdatePolicy = "pinned" | "watch";
+/**
  * An operation a deployment may perform in a BDN namespace.
  */
 export type BDNAccessGrant = "pull" | "push" | "tag" | "inspect" | "delete";
@@ -544,7 +548,7 @@ export interface MetricsEndpoint {
    */
   path?: string | null;
   /**
-   * If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it.
+   * If true, Baseten doesn't scrape this deployment's metrics endpoint, which turns off metrics export and engine metric graphs for it. For BIS LLM models, only metrics export is turned off.
    */
   disable_scraping?: boolean;
   [k: string]: unknown;
@@ -703,6 +707,7 @@ export interface BDNVolumeMount {
    * Absolute path where the volume will be mounted at runtime.
    */
   path: string;
+  update_policy?: BDNUpdatePolicy;
   /**
    * Relative glob patterns selecting files to mount; empty includes all files.
    */

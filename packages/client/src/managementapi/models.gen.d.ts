@@ -317,7 +317,8 @@ export type components = {
       | "WORKSPACE_MANAGE_ALL"
       | "WORKSPACE_EXPORT_METRICS"
       | "WORKSPACE_INVOKE"
-      | "WORKSPACE_MANAGE_API_KEYS";
+      | "WORKSPACE_MANAGE_API_KEYS"
+      | "SERVICE_ACCOUNT";
     /**
      * BucketWidth
      * @enum {string}
@@ -346,6 +347,159 @@ export type components = {
       | "MODEL_DEPLOYMENT"
       | "TRAINING_JOB"
       | "CHAINLET";
+    /** TelemetryExportConfigV1 */
+    TelemetryExportConfig: {
+      /**
+       * Id
+       * @description Unique identifier of the export configuration
+       */
+      id: string;
+      /**
+       * Export Type
+       * @description Kind of telemetry the configuration exports
+       * @enum {string}
+       */
+      export_type: "logs" | "metrics" | "genai_traces";
+      /**
+       * Endpoint
+       * @description OTLP endpoint
+       */
+      endpoint: string;
+      /**
+       * Protocol
+       * @description OTLP protocol (otlp_http supported)
+       */
+      protocol: string;
+      /**
+       * Metrics Temporality
+       * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types.
+       * @default null
+       */
+      metrics_temporality: ("cumulative" | "delta") | null;
+      /**
+       * Auth Header Name
+       * @description Authentication header name
+       */
+      auth_header_name: string;
+      /**
+       * Additional Headers
+       * @description Up to 3 additional HTTP headers sent with each export request
+       * @default null
+       */
+      additional_headers: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Enabled
+       * @description Whether exporting is enabled
+       */
+      enabled: boolean;
+      /**
+       * Created At
+       * Format: date-time
+       * @description Time the configuration was created in ISO 8601 format
+       */
+      created_at: string;
+    };
+    /** CreateTelemetryExportConfigRequestV1 */
+    CreateTelemetryExportConfigRequest: {
+      /**
+       * Export Type
+       * @description Kind of telemetry to export. An organization has at most one configuration per kind.
+       * @enum {string}
+       */
+      export_type?: "logs" | "metrics" | "genai_traces";
+      /**
+       * Endpoint
+       * @description OTLP endpoint
+       * @example https://otel.example.com:4318
+       */
+      endpoint: string;
+      /**
+       * Protocol
+       * @description OTLP protocol (otlp_http supported)
+       * @constant
+       */
+      protocol?: "otlp_http";
+      /**
+       * Metrics Temporality
+       * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)
+       * @enum {string}
+       */
+      metrics_temporality?: "cumulative" | "delta";
+      /**
+       * Auth Header Name
+       * @description Authentication header name
+       * @example DD-API-KEY
+       */
+      auth_header_name: string;
+      /**
+       * Auth Header Value
+       * @description Authentication header value
+       * @example my-api-key-123
+       */
+      auth_header_value: string;
+      /**
+       * Additional Headers
+       * @description Up to 3 additional HTTP headers sent with each export request
+       */
+      additional_headers?: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Enabled
+       * @description Whether exporting is enabled
+       */
+      enabled: boolean;
+      /**
+       * Enroll Existing Deployments
+       * @description For a metrics export: also enroll the organization's existing deployments. A one-time action that is not stored. New deployments are enrolled automatically.
+       */
+      enroll_existing_deployments?: boolean;
+    };
+    /** PatchTelemetryExportConfigRequestV1 */
+    PatchTelemetryExportConfigRequest: {
+      /**
+       * Endpoint
+       * @description OTLP endpoint
+       * @example https://otel.example.com:4318
+       */
+      endpoint?: string | null;
+      /**
+       * Protocol
+       * @description OTLP protocol (otlp_http supported)
+       */
+      protocol?: "otlp_http" | null;
+      /**
+       * Metrics Temporality
+       * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)
+       */
+      metrics_temporality?: ("cumulative" | "delta") | null;
+      /**
+       * Auth Header Name
+       * @description Authentication header name
+       * @example DD-API-KEY
+       */
+      auth_header_name?: string | null;
+      /**
+       * Auth Header Value
+       * @description Authentication header value
+       * @example my-api-key-123
+       */
+      auth_header_value?: string | null;
+      /**
+       * Additional Headers
+       * @description Up to 3 additional HTTP headers sent with each export request
+       */
+      additional_headers?: {
+        [key: string]: string;
+      } | null;
+      /**
+       * Enabled
+       * @description Whether exporting is enabled
+       */
+      enabled?: boolean | null;
+    };
     /** PaginationResponseV1 */
     PaginationResponse: {
       /**
@@ -787,7 +941,7 @@ export type components = {
     };
     /**
      * VolumeSyncSourceHuggingFaceV1
-     * @description Hugging Face source.
+     * @description Hugging Face repository source. Use `hf://<namespace>/<model>@<revision>` for a model and `hf://datasets/<namespace>/<dataset>@<revision>` for a dataset (`@<revision>` is optional).
      */
     VolumeSyncSourceHuggingFace: {
       /**
@@ -1745,6 +1899,22 @@ export type components = {
      */
     TeamRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN";
     /**
+     * TeamUserAccessRoleV1
+     * @description A catalog role assigned directly to a user for the entire team.
+     */
+    TeamUserAccessRole: {
+      /**
+       * Id
+       * @description Identifier of the assigned role
+       */
+      id: string;
+      /**
+       * Name
+       * @description Name of the assigned role
+       */
+      name: string;
+    };
+    /**
      * TeamUserV1
      * @description A user's access to a team.
      */
@@ -1774,9 +1944,14 @@ export type components = {
        * @description Email address of the user
        */
       user_email: string | null;
-      /** @description Team role given to the user on this team; null when their access comes only from a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      /** @description Team role set through direct membership. Null when access comes only from catalog roles, a directory group or from being an organization admin. Temporary; may be removed once fine-grained access control is available. */
       direct_team_role: components["schemas"]["TeamRole"] | null;
-      /** @description Team role that applies: the strongest of the direct team role and the user's directory groups' team roles on this team, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available. */
+      /**
+       * Access Roles
+       * @description Catalog roles assigned directly to this user across the whole team. Assignments limited to specific resources or environments are omitted.
+       */
+      access_roles?: components["schemas"]["TeamUserAccessRole"][];
+      /** @description Team role that applies: the strongest of the direct team role and the user's directory groups' and assigned built-in team roles, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available. */
       effective_team_role: components["schemas"]["TeamEffectiveRole"];
     };
     /**
@@ -2193,6 +2368,11 @@ export type components = {
        * @description If true, push as a development deployment: the model's single mutable dev slot, created if absent and overwritten in place otherwise. The following fields must be left at their defaults: `environment_name`, `preserve_env_instance_type`, `deployment_name`.
        */
       is_development?: boolean;
+      /**
+       * Deactivated
+       * @description If true, create the deployment deactivated: its model and deployment IDs are returned, but nothing is built or started until it is activated with `POST /v1/models/{model_id}/deployments/{deployment_id}/activate`. Cannot be set with `is_development` or `environment_name`.
+       */
+      deactivated?: boolean;
       /**
        * @description Autoscaling settings for the new deployment. The new deployment starts from the settings of the environment named by `environment_name` with these changes applied, and the environment keeps the result when the promotion completes. Requires `environment_name`.
        * @example {
@@ -2632,7 +2812,8 @@ export type components = {
       | "EXPORT_METRICS_ALLOWED_MODELS_SERVICE_ACCOUNT"
       | "INVOKE_ALL_SHARED_ENDPOINTS_SERVICE_ACCOUNT"
       | "INVOKE_ALLOWED_SHARED_ENDPOINTS_SERVICE_ACCOUNT"
-      | "INVOKE_ALL_ROUTES";
+      | "INVOKE_ALL_ROUTES"
+      | "NAMED_SERVICE_ACCOUNT";
     /**
      * AuditLogEntryV1
      * @description A single audit-log entry.
@@ -2721,6 +2902,16 @@ export type components = {
         | components["schemas"]["AuditLogEventVolumeTagSet"]
         | components["schemas"]["AuditLogEventVolumeTagDeleted"]
         | components["schemas"]["AuditLogEventVolumeUpdated"]
+        | components["schemas"]["AuditLogEventVolumeSyncCreated"]
+        | components["schemas"]["AuditLogEventVolumeSyncCanceled"]
+        | components["schemas"]["AuditLogEventTrainingProjectCreated"]
+        | components["schemas"]["AuditLogEventTrainingProjectDeleted"]
+        | components["schemas"]["AuditLogEventTrainingJobCreated"]
+        | components["schemas"]["AuditLogEventTrainingJobStopped"]
+        | components["schemas"]["AuditLogEventTrainingJobDeleted"]
+        | components["schemas"]["AuditLogEventTrainingJobCheckpointTtlUpdated"]
+        | components["schemas"]["AuditLogEventLoopsCheckpointTtlUpdated"]
+        | components["schemas"]["AuditLogEventOrganizationCheckpointTtlPolicyUpdated"]
         | components["schemas"]["AuditLogEventTelemetryExportCreated"]
         | components["schemas"]["AuditLogEventTelemetryExportUpdated"]
         | components["schemas"]["AuditLogEventTelemetryExportDeleted"]
@@ -3806,6 +3997,50 @@ export type components = {
       };
     };
     /**
+     * AuditLogEventLoopsCheckpointTtlUpdatedV1
+     * @description A Loops checkpoint's TTL was set or removed.
+     */
+    AuditLogEventLoopsCheckpointTtlUpdated: {
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Expires At
+       * @description When the checkpoint now expires, in ISO 8601. Null means it never expires.
+       * @default null
+       */
+      expires_at: string | null;
+      /**
+       * Previous Expires At
+       * @description When the checkpoint expired before the change, in ISO 8601. Null means never.
+       * @default null
+       */
+      previous_expires_at: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_CHECKPOINT_TTL_UPDATED";
+      /**
+       * Loops Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      loops_checkpoint_id: string;
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run that saved the checkpoint.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+    };
+    /**
      * AuditLogEventModelDeletedV1
      * @description A model was deleted.
      */
@@ -4150,6 +4385,46 @@ export type components = {
       new_allow_service_account_api_keys: boolean;
     };
     /**
+     * AuditLogEventOrganizationCheckpointTtlPolicyUpdatedV1
+     * @description The organization's checkpoint TTL default or maximum was changed.
+     */
+    AuditLogEventOrganizationCheckpointTtlPolicyUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED";
+      /**
+       * Organization Id
+       * @description ID of the organization.
+       */
+      organization_id: string;
+      /**
+       * Default Ttl Seconds
+       * @description TTL new checkpoints get, in seconds. Null means none.
+       * @default null
+       */
+      default_ttl_seconds: number | null;
+      /**
+       * Max Ttl Seconds
+       * @description Longest TTL a checkpoint can be given, in seconds. Null means no limit.
+       * @default null
+       */
+      max_ttl_seconds: number | null;
+      /**
+       * Previous Default Ttl Seconds
+       * @description Default TTL before the change, in seconds.
+       * @default null
+       */
+      previous_default_ttl_seconds: number | null;
+      /**
+       * Previous Max Ttl Seconds
+       * @description Maximum TTL before the change, in seconds.
+       * @default null
+       */
+      previous_max_ttl_seconds: number | null;
+    };
+    /**
      * AuditLogEventPredefinedIdentityProviderConfigV1
      * @description Settings of a predefined identity provider, as recorded on an identity provider event. Not
      *     itself an event payload.
@@ -4284,7 +4559,10 @@ export type components = {
        * @enum {string}
        */
       event_type: "ROLE_ASSIGNMENT_CREATED";
-      /** Role Assignment Id */
+      /**
+       * Role Assignment Id
+       * @description ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.
+       */
       role_assignment_id: string;
       /** Role Id */
       role_id: string;
@@ -4334,7 +4612,10 @@ export type components = {
        * @enum {string}
        */
       event_type: "ROLE_ASSIGNMENT_DELETED";
-      /** Role Assignment Id */
+      /**
+       * Role Assignment Id
+       * @description ID of the assignment. Direct memberships have a stable audit-only ID prefixed with `membership:`; other assignments use their role assignment record ID.
+       */
       role_assignment_id: string;
       /** Role Id */
       role_id: string;
@@ -4613,7 +4894,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics") | null;
+      export_type: ("logs" | "metrics" | "genai_traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4633,7 +4914,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics") | null;
+      export_type: ("logs" | "metrics" | "genai_traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4650,7 +4931,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics") | null;
+      export_type: ("logs" | "metrics" | "genai_traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4660,6 +4941,213 @@ export type components = {
       credential_rotated: boolean;
       /** Enabled */
       enabled: boolean | null;
+    };
+    /**
+     * AuditLogEventTrainingJobCheckpointTtlUpdatedV1
+     * @description A training job checkpoint's TTL was set or removed.
+     */
+    AuditLogEventTrainingJobCheckpointTtlUpdated: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Expires At
+       * @description When the checkpoint now expires, in ISO 8601. Null means it never expires.
+       * @default null
+       */
+      expires_at: string | null;
+      /**
+       * Previous Expires At
+       * @description When the checkpoint expired before the change, in ISO 8601. Null means never.
+       * @default null
+       */
+      previous_expires_at: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_CHECKPOINT_TTL_UPDATED";
+      /**
+       * Training Job Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      training_job_checkpoint_id: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job that saved the checkpoint.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+    };
+    /**
+     * AuditLogEventTrainingJobCreatedV1
+     * @description A training job was created.
+     */
+    AuditLogEventTrainingJobCreated: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_CREATED";
+    };
+    /**
+     * AuditLogEventTrainingJobDeletedV1
+     * @description A training job was deleted.
+     */
+    AuditLogEventTrainingJobDeleted: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_DELETED";
+      /**
+       * @description What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
+    };
+    /**
+     * AuditLogEventTrainingJobStoppedV1
+     * @description A training job was stopped.
+     */
+    AuditLogEventTrainingJobStopped: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_STOPPED";
+      /**
+       * @description What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
+    };
+    /**
+     * AuditLogEventTrainingProjectCreatedV1
+     * @description A training project was created.
+     */
+    AuditLogEventTrainingProjectCreated: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_PROJECT_CREATED";
+    };
+    /**
+     * AuditLogEventTrainingProjectDeletedV1
+     * @description A training project and all of its jobs were deleted.
+     */
+    AuditLogEventTrainingProjectDeleted: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_PROJECT_DELETED";
+      /**
+       * @description What caused it: the job or project was deleted, the team was deleted, or the organization was deactivated. Null when someone acted on it directly; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
     };
     /**
      * AuditLogEventTrustRuleCreatedV1
@@ -4808,6 +5296,16 @@ export type components = {
       | "VOLUME_TAG_SET"
       | "VOLUME_TAG_DELETED"
       | "VOLUME_UPDATED"
+      | "VOLUME_SYNC_CREATED"
+      | "VOLUME_SYNC_CANCELED"
+      | "TRAINING_PROJECT_CREATED"
+      | "TRAINING_PROJECT_DELETED"
+      | "TRAINING_JOB_CREATED"
+      | "TRAINING_JOB_STOPPED"
+      | "TRAINING_JOB_DELETED"
+      | "TRAINING_JOB_CHECKPOINT_TTL_UPDATED"
+      | "LOOPS_CHECKPOINT_TTL_UPDATED"
+      | "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED"
       | "TELEMETRY_EXPORT_CREATED"
       | "TELEMETRY_EXPORT_UPDATED"
       | "TELEMETRY_EXPORT_DELETED"
@@ -4956,6 +5454,54 @@ export type components = {
       volume_name: string;
       /** Versions Deleted */
       versions_deleted: number;
+    };
+    /**
+     * AuditLogEventVolumeSyncCanceledV1
+     * @description A volume sync was canceled.
+     */
+    AuditLogEventVolumeSyncCanceled: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "VOLUME_SYNC_CANCELED";
+      /**
+       * Sync Id
+       * @description ID of the volume sync, as the volume syncs API returns it.
+       */
+      sync_id: string;
+    };
+    /**
+     * AuditLogEventVolumeSyncCreatedV1
+     * @description A volume sync was started into a volume.
+     */
+    AuditLogEventVolumeSyncCreated: {
+      /** Volume Ref */
+      volume_ref: string;
+      /**
+       * Hosting
+       * @description Where the volume is stored: BASETEN_CLOUD, SINGLE_TENANT, or SELF_HOSTED. The same volume_ref under two hostings names two different volumes.
+       * @default BASETEN_CLOUD
+       */
+      hosting: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "VOLUME_SYNC_CREATED";
+      /**
+       * Sync Id
+       * @description ID of the volume sync, as the volume syncs API returns it.
+       */
+      sync_id: string;
     };
     /**
      * AuditLogEventVolumeTagDeletedV1
@@ -5143,6 +5689,16 @@ export type components = {
      */
     AuditLogSource: "UI" | "API" | "MCP" | "SYSTEM" | "OTHER";
     /**
+     * AuditLogTrainingLifecycleReasonV1
+     * @description What caused a training project or job to be stopped or deleted.
+     * @enum {string}
+     */
+    AuditLogTrainingLifecycleReason:
+      | "JOB_DELETED"
+      | "PROJECT_DELETED"
+      | "TEAM_DELETED"
+      | "ORGANIZATION_DEACTIVATED";
+    /**
      * ListAuditLogsResponseV1
      * @description A page of audit-log entries, newest first by default.
      */
@@ -5182,7 +5738,9 @@ export type components = {
       | "SSH"
       | "TELEMETRY_EXPORT"
       | "WORKLOAD_IDENTITY"
-      | "ACCESS_CONTROL";
+      | "ACCESS_CONTROL"
+      | "TRAINING_JOBS"
+      | "LOOPS";
     /**
      * AuditLogSortDirectionV1
      * @description Sort order of returned entries, by creation time.
@@ -6508,7 +7066,7 @@ export type components = {
       pagination: components["schemas"]["PaginationResponse"];
       /**
        * Total Count
-       * @description Number of attempts matching the filters, counted within the 1,000 most recent startups in the window.
+       * @description Number of attempts matching the filters, counted within the 5,000 most recent startups in the window.
        */
       total_count: number;
     };
@@ -6581,7 +7139,7 @@ export type components = {
        * @description End of the returned window.
        */
       end_epoch_millis: number;
-      /** @description Durations of whole startups, sampled from the 1,000 most recent in the window. */
+      /** @description Durations of whole startups, sampled from the 5,000 most recent in the window. */
       total_duration_ms: components["schemas"]["StartupPercentiles"];
       /**
        * Phase Duration Ms
@@ -8082,6 +8640,12 @@ export type components = {
       /** Path */
       path: string;
       /**
+       * Update Policy
+       * @default pinned
+       * @enum {string}
+       */
+      update_policy: "pinned" | "watch";
+      /**
        * Include
        * @description Relative glob patterns selecting files to mount; empty includes all files.
        */
@@ -8455,6 +9019,14 @@ export type components = {
       /** @description Docker authentication credentials */
       docker_auth?: components["schemas"]["DockerAuth"] | null;
     };
+    /** CreateTrainingJobOIDCConfigV1 */
+    CreateTrainingJobOIDCConfig: {
+      /**
+       * Enabled
+       * @description Mount an OIDC bearer token in the training container.
+       */
+      enabled?: boolean;
+    };
     /**
      * CreateTrainingJobRuntimeV1
      * @description Configuration to specify the runtime environment for a training job.
@@ -8512,6 +9084,8 @@ export type components = {
       checkpointing_config?: components["schemas"]["CreateTrainingJobCheckpointingConfig"];
       /** @description Configuration for loading checkpoints */
       load_checkpoint_config?: components["schemas"]["LoadCheckpointConfig"] | null;
+      /** @description Runtime OIDC token configuration. */
+      oidc?: components["schemas"]["CreateTrainingJobOIDCConfig"];
     };
     /**
      * CreateTrainingJobV1
@@ -8555,6 +9129,9 @@ export type components = {
        *         "PATH": "/usr/bin"
        *       },
        *       "load_checkpoint_config": null,
+       *       "oidc": {
+       *         "enabled": false
+       *       },
        *       "start_commands": [
        *         "python main.py"
        *       ]
@@ -8717,6 +9294,11 @@ export type components = {
       source: string;
       /** Path */
       path: string;
+      /**
+       * Update Policy
+       * @enum {string}
+       */
+      update_policy?: "pinned" | "watch";
       /**
        * Include
        * @description Relative glob patterns selecting files to mount; empty includes all files.
@@ -9176,6 +9758,27 @@ export type components = {
        * @description The checkpoints for the training job.
        */
       checkpoints: components["schemas"]["TrainingJobCheckpoint"][];
+    };
+    /**
+     * TrainingJobCheckpointTombstoneV1
+     * @description A deleted training job checkpoint.
+     */
+    TrainingJobCheckpointTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the deleted checkpoint
+       */
+      id: string;
+      /**
+       * Training Job Id
+       * @description Unique identifier of the checkpoint's training job
+       */
+      training_job_id: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint
+       */
+      checkpoint_name: string;
     };
     /** SetTrainingJobCheckpointTtlRequestV1 */
     SetTrainingJobCheckpointTtlRequest: {
@@ -10351,7 +10954,7 @@ export type components = {
     };
     /**
      * LoopsCheckpointSourceResponseV1
-     * @description Where a checkpoint's files are fetched from, and how.
+     * @description Where a checkpoint's files are fetched from.
      */
     LoopsCheckpointSourceResponse: {
       /**
@@ -10852,6 +11455,38 @@ export type components = {
       team_gpu_capacity: components["schemas"]["TeamTrainingGpuCapacityItem"];
     };
     /**
+     * TrainingCheckpointTtlPolicyV1
+     * @description The TTL new checkpoints get when saved without one, and the longest one they can be given.
+     */
+    TrainingCheckpointTtlPolicy: {
+      /**
+       * Default Ttl Seconds
+       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.
+       */
+      default_ttl_seconds: number | null;
+      /**
+       * Max Ttl Seconds
+       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.
+       */
+      max_ttl_seconds: number | null;
+    };
+    /**
+     * SetTrainingCheckpointTtlPolicyRequestV1
+     * @description A request to set the TTL new checkpoints get when saved without one, and the longest one.
+     */
+    SetTrainingCheckpointTtlPolicyRequest: {
+      /**
+       * Default Ttl Seconds
+       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.
+       */
+      default_ttl_seconds: number | null;
+      /**
+       * Max Ttl Seconds
+       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.
+       */
+      max_ttl_seconds: number | null;
+    };
+    /**
      * ActiveJobAtSubmitV1
      * @description One other job in the same (org, gpu_type) pool that was holding GPU
      *     capacity at the moment the target was submitted.
@@ -11125,6 +11760,7 @@ export type components = {
        * @example WORKSPACE_EXPORT_METRICS
        * @example WORKSPACE_INVOKE
        * @example WORKSPACE_MANAGE_ALL
+       * @example SERVICE_ACCOUNT
        */
       type: components["schemas"]["APIKeyCategory"];
       /**
@@ -11143,9 +11779,14 @@ export type components = {
       expires_at?: string | null;
       /**
        * Team Id
-       * @description Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL or WORKSPACE_MANAGE_API_KEYS keys.
+       * @description Team ID for a team-scoped key. When omitted, uses the team in the URL if present, otherwise your organization's default team. Must match the URL team when both are provided. Not supported for PERSONAL, WORKSPACE_MANAGE_API_KEYS, or SERVICE_ACCOUNT keys.
        */
       team_id?: string | null;
+      /**
+       * Service Account Id
+       * @description ID of the service account the key acts as. Required for SERVICE_ACCOUNT keys and not allowed for other types. The key has no access of its own: it has the service account's.
+       */
+      service_account_id?: string | null;
     };
     /**
      * APIKeyV1
@@ -11183,6 +11824,7 @@ export type components = {
        * @example WORKSPACE_EXPORT_METRICS
        * @example WORKSPACE_INVOKE
        * @example WORKSPACE_MANAGE_ALL
+       * @example SERVICE_ACCOUNT
        */
       type: components["schemas"]["APIKeyCategory"];
       /**
@@ -11223,6 +11865,30 @@ export type components = {
        * @default null
        */
       owner: components["schemas"]["APIKeyOwner"] | null;
+      /**
+       * Service Account Id
+       * @description ID of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.
+       * @default null
+       */
+      service_account_id: string | null;
+      /**
+       * Service Account Name
+       * @description Name of the service account the key acts as. Only present for SERVICE_ACCOUNT keys.
+       * @default null
+       */
+      service_account_name: string | null;
+      /**
+       * Created By
+       * @description ID of the user who created the key. Only present for SERVICE_ACCOUNT keys.
+       * @default null
+       */
+      created_by: string | null;
+      /**
+       * Created By Name
+       * @description Name of the user who created the key. Only present for SERVICE_ACCOUNT keys.
+       * @default null
+       */
+      created_by_name: string | null;
     };
     /**
      * APIKeyOwnerV1
@@ -11601,6 +12267,17 @@ export type components = {
        */
       ip_allow_list?: string[] | null;
     };
+    /**
+     * LLMMetricsEndpointRequestV1
+     * @description Metrics scraping settings of a BIS-LLM deployment, whose metrics endpoint Baseten manages.
+     */
+    LLMMetricsEndpointRequest: {
+      /**
+       * Disable Scraping
+       * @description If true, stops exporting metrics scraped from this deployment's pods. Platform metrics, its metrics in Baseten, and its autoscaling are unaffected.
+       */
+      disable_scraping?: boolean;
+    };
     /** LLMRuntimeV1 */
     LLMRuntime: {
       /** @description Runtime OIDC token mounting configuration */
@@ -11735,6 +12412,21 @@ export type components = {
       egress_restrictions?: components["schemas"]["EgressRestrictions"] | null;
       /** @description Runtime configuration for the deployment */
       runtime?: components["schemas"]["LLMRuntime"] | null;
+      /** @description Metrics scraping settings for the deployment */
+      metrics_endpoint?: components["schemas"]["LLMMetricsEndpointRequest"] | null;
+      /**
+       * Secrets
+       * @description Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.
+       * @example {
+       *       "DOCKER_REGISTRY_https://index.docker.io/v1/": null
+       *     }
+       */
+      secrets?:
+        | {
+            [key: string]: unknown;
+          }
+        | string[]
+        | null;
       /**
        * Name
        * @description Name of the model
@@ -11882,6 +12574,21 @@ export type components = {
       egress_restrictions?: components["schemas"]["EgressRestrictions"] | null;
       /** @description Runtime configuration for the deployment */
       runtime?: components["schemas"]["LLMRuntime"] | null;
+      /** @description Metrics scraping settings for the deployment */
+      metrics_endpoint?: components["schemas"]["LLMMetricsEndpointRequest"] | null;
+      /**
+       * Secrets
+       * @description Names of the secrets the deployment declares, as in a Truss config. Values are ignored. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here.
+       * @example {
+       *       "DOCKER_REGISTRY_https://index.docker.io/v1/": null
+       *     }
+       */
+      secrets?:
+        | {
+            [key: string]: unknown;
+          }
+        | string[]
+        | null;
     };
     /** LibraryListingMetadataV1 */
     LibraryListingMetadata: {
@@ -12665,6 +13372,11 @@ export type components = {
        */
       model_family: string | null;
       /**
+       * Is Openai Marketplace
+       * @description Whether this usage was billed through an OpenAI Marketplace offer, at Marketplace prices. A model used both ways has a separate item for each.
+       */
+      is_openai_marketplace: boolean;
+      /**
        * Subtotal
        * @description Subtotal cost in dollars for this model
        */
@@ -12991,12 +13703,12 @@ export type components = {
       | "LIBRARY_LISTING"
       | "MODEL"
       | "MODEL_API"
-      | "SANDBOX"
       | "SECRET"
       | "SERVICE_ACCOUNT"
-      | "TRAINING_LOOP"
+      | "TRAINING_LOOPS"
       | "TRAINING_PROJECT"
       | "VOLUME"
+      | "WEBHOOK_CONFIG"
       | "WEBHOOK_SECRET";
     /**
      * AccessResourceV1
@@ -13216,7 +13928,7 @@ export type components = {
     };
     /**
      * ServiceAccountPresetTypeV1
-     * @description What a service account may do: the workspace API key categories, plus Model APIs.
+     * @description What a service account may do: the team and organization API key permissions.
      *
      *     Temporary: mirrors API key access until fine-grained access control is available, and may be removed.
      * @enum {string}
@@ -13226,7 +13938,8 @@ export type components = {
       | "WORKSPACE_INVOKE"
       | "WORKSPACE_EXPORT_METRICS"
       | "WORKSPACE_MANAGE_API_KEYS"
-      | "WORKSPACE_INVOKE_MODEL_APIS";
+      | "WORKSPACE_INVOKE_MODEL_APIS"
+      | "GRID";
     /**
      * ServiceAccountV1
      * @description A named service account that workload identity federation tokens act as.
@@ -14326,6 +15039,17 @@ export type components = {
       checks: components["schemas"]["AccessCheck"][];
     };
     /**
+     * AccessCheckDisallowedReasonV1
+     * @description Why an access check doesn't allow the permission: denied, or not answered.
+     * @enum {string}
+     */
+    AccessCheckDisallowedReason:
+      | "PERMISSION_DENIED"
+      | "PERMISSION_NOT_AVAILABLE"
+      | "PERMISSION_NOT_FOUND"
+      | "PERMISSION_OUT_OF_SCOPE"
+      | "RESOURCE_NOT_FOUND";
+    /**
      * AccessCheckResultV1
      * @description Whether you hold a permission where a check asked about it.
      */
@@ -14350,6 +15074,13 @@ export type components = {
        * @description Whether you hold the permission there
        */
       allowed: boolean;
+      /** @description Why the check doesn't allow it: `PERMISSION_DENIED` when you don't hold the permission, or why the check couldn't be answered, such as `RESOURCE_NOT_FOUND` for a resource that was deleted. Null when it's allowed. */
+      disallowed_reason: components["schemas"]["AccessCheckDisallowedReason"] | null;
+      /**
+       * Disallowed Message
+       * @description Why the check doesn't allow it, in words. Null when it's allowed.
+       */
+      disallowed_message: string | null;
     };
     /**
      * CheckAccessResponseV1
@@ -14781,6 +15512,12 @@ export type components = {
       supported_api_formats: components["schemas"]["ExploreMetadataAPIFormats"] | null;
       /** @description Provider list prices in USD per 1M tokens, when available. */
       cost: components["schemas"]["ExploreCost"] | null;
+      /**
+       * Auto Compact Token Limit
+       * @description Recommended token count for client-side conversation compaction, not model capacity or a server-enforced limit. Intelligent routes use the lowest configured recommendation among their servable models. Null when unset or at or above a known positive context window.
+       * @default null
+       */
+      auto_compact_token_limit: number | null;
       /**
        * Api Formats
        * @description API formats the route supports, most preferred first: `messages`, `responses`, `chat_completions`, `gemini`, keeping only the formats the route supports. Never empty.
@@ -15826,134 +16563,6 @@ export type components = {
       /** @description Pagination metadata for the page. */
       pagination: components["schemas"]["PaginationResponse"];
     };
-    /** GridMachineUserV1 */
-    GridMachineUser: {
-      /**
-       * Id
-       * @description Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.
-       */
-      id: string;
-      /**
-       * Name
-       * @description Name of the machine user, unique within its team.
-       */
-      name: string;
-      /**
-       * Team Id
-       * @description Identifier of the team that owns the machine user.
-       */
-      team_id: string;
-      /**
-       * Team Name
-       * @description Name of the team that owns the machine user.
-       */
-      team_name: string;
-      /**
-       * Created By
-       * @description ID of the user who created the machine user. Null when unknown.
-       * @default null
-       */
-      created_by: string | null;
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation time, ISO 8601.
-       */
-      created_at: string;
-    };
-    /** GridMachineUsersResponseV1 */
-    GridMachineUsersResponse: {
-      /**
-       * Items
-       * @description Items in this page.
-       */
-      items: components["schemas"]["GridMachineUser"][];
-      /** @description Pagination metadata for the page. */
-      pagination: components["schemas"]["PaginationResponse"];
-    };
-    /** CreateGridMachineUserAPIKeyRequestV1 */
-    CreateGridMachineUserAPIKeyRequest: {
-      /**
-       * Name
-       * @description Name of the API key: lowercase letters, numbers, and hyphens, at most 255 characters, and unique among the machine user's active keys. Defaults to a name derived from the machine user's.
-       * @example production
-       */
-      name?: string | null;
-    };
-    /** CreateGridMachineUserRequestV1 */
-    CreateGridMachineUserRequest: {
-      /**
-       * Team Id
-       * @description Identifier of the team that owns the machine user. Defaults to your only team, if you belong to exactly one.
-       * @example abc1234
-       */
-      team_id?: string | null;
-      /**
-       * Name
-       * @description Name of the machine user, unique within the team. At most 255 characters.
-       * @example night-shift
-       */
-      name: string;
-      /** @description When set, also creates the machine user's first API key. */
-      api_key?: components["schemas"]["CreateGridMachineUserAPIKeyRequest"] | null;
-    };
-    /** CreatedGridMachineUserV1 */
-    CreatedGridMachineUser: {
-      /**
-       * Id
-       * @description Stable machine user identifier. Grid usage and settings identify the machine user by this ID as its `user_id`.
-       */
-      id: string;
-      /**
-       * Name
-       * @description Name of the machine user, unique within its team.
-       */
-      name: string;
-      /**
-       * Team Id
-       * @description Identifier of the team that owns the machine user.
-       */
-      team_id: string;
-      /**
-       * Team Name
-       * @description Name of the team that owns the machine user.
-       */
-      team_name: string;
-      /**
-       * Created By
-       * @description ID of the user who created the machine user. Null when unknown.
-       * @default null
-       */
-      created_by: string | null;
-      /**
-       * Created At
-       * Format: date-time
-       * @description Creation time, ISO 8601.
-       */
-      created_at: string;
-      /**
-       * Api Key
-       * @description The first API key, returned only once. Null unless the request set `api_key`.
-       * @default null
-       */
-      api_key: string | null;
-    };
-    /** GridMachineUserTombstoneV1 */
-    GridMachineUserTombstone: {
-      /**
-       * Id
-       * @description Stable identifier of the deleted machine user.
-       */
-      id: string;
-    };
-    /** UpdateGridMachineUserRequestV1 */
-    UpdateGridMachineUserRequest: {
-      /**
-       * Name
-       * @description Name of the machine user, unique within its team. At most 255 characters. Omit to keep it.
-       */
-      name?: string | null;
-    };
     /**
      * EndpointTargetV1
      * @description One configured upstream target of an endpoint.
@@ -16910,7 +17519,7 @@ export type components = {
        */
       lifecycle?: components["schemas"]["SandboxLifecycle"];
       /**
-       * @description Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.
+       * @description Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.
        * @example us-pdx-1
        */
       region?: string;
@@ -17068,7 +17677,7 @@ export type components = {
        */
       lifecycle?: components["schemas"]["SandboxLifecycle"];
       /**
-       * @description Region where the sandbox runs (for example us-pdx-1 or eu-lon-1). When omitted at creation, the default sandbox region is used.
+       * @description Region where the sandbox runs (for example us-pdx-1 or eu-lon-1), or auto. When omitted or auto at creation, the closest available region is used (us-was-1 when the caller's location is unknown); a sandbox mounting a volume goes to the volume's region.
        * @example us-pdx-1
        */
       region?: string;
@@ -18025,7 +18634,7 @@ export type components = {
        */
       size: string | number;
       /**
-       * @description Region of the volume. Defaults to the default sandbox region. Sandboxes mounting it must be in the same region.
+       * @description Region of the volume, or auto. Defaults to auto, the closest available region (us-was-1 when the caller's location is unknown). Sandboxes mounting it must be in the same region.
        * @example us-pdx-1
        */
       region?: string;
@@ -18107,7 +18716,7 @@ export type components = {
        */
       name?: string;
       /**
-       * @description Region of the drive. Defaults to the default sandbox region.
+       * @description Region of the drive, or auto. Defaults to auto, the closest region where drives are available (us-was-1 when the caller's location is unknown).
        * @example us-pdx-1
        */
       region?: string;
@@ -18159,6 +18768,14 @@ export type components = {
       /** @description Resources on this page. */
       items: components["schemas"]["Drive"][];
       pagination: components["schemas"]["SandboxApiPagination"];
+    };
+    GetTelemetryExportConfigParams: {
+      /**
+       * Export Type
+       * @description Kind of telemetry export configuration to get
+       * @enum {string}
+       */
+      export_type?: "logs" | "metrics" | "genai_traces";
     };
     GetVolumesParams: {
       /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
@@ -18249,7 +18866,7 @@ export type components = {
       limit?: number;
       /**
        * Direct Only
-       * @description When true, returns only users given a team role on this team, leaving out users whose access comes only from a directory group or from being an organization admin
+       * @description When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin
        */
       direct_only?: boolean;
     };
@@ -19065,6 +19682,11 @@ export type components = {
        * @description Return only keys created by the authenticated user
        */
       created_by_me?: boolean;
+      /**
+       * Service Account Id
+       * @description Return only this service account's keys, which are SERVICE_ACCOUNT keys.
+       */
+      service_account_id?: string | null;
     };
     GetModelApisParams: {
       /**
@@ -19376,6 +19998,13 @@ export type components = {
        */
       name?: string | null;
     };
+    DeleteAccessRolesParams: {
+      /**
+       * Replace With Role Id
+       * @description ID of a role of the same kind that takes over the role's assignments, with the same subjects and scopes. It can't be an admin role, and a team role must be available in every team the role is assigned in. Omit to delete the assignments with the role.
+       */
+      replace_with_role_id?: string | null;
+    };
     GetAccessRolesRoleIdParams: {
       /**
        * Team Id
@@ -19612,23 +20241,6 @@ export type components = {
        * @description Maximum number of items to return.
        */
       limit?: number;
-    };
-    GetGridMachineUsersParams: {
-      /**
-       * Cursor
-       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
-       */
-      cursor?: string | null;
-      /**
-       * Limit
-       * @description Maximum number of items to return.
-       */
-      limit?: number;
-      /**
-       * Team Id
-       * @description Limit machine users to this team. Without it, every team you administer.
-       */
-      team_id?: string | null;
     };
     GetSandboxMetricsParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
@@ -20041,6 +20653,7 @@ export type components = {
     };
   };
   parameters: {
+    id: string;
     volume_sync_id: string;
     volume_namespace: string;
     volume_name: string;
@@ -20074,7 +20687,6 @@ export type components = {
     route_id: string;
     connection_id: string;
     route_classifier_id: string;
-    machine_user_id: string;
     endpoint_id: string;
     group_id: string;
     /** @description Defaults to CURRENT, which rejects start_epoch_millis and end_epoch_millis. SERIES uses a server-selected step of 30 seconds up to 2 hours, 60 seconds up to 1 day, 600 seconds up to 3 days, and 3600 seconds beyond 3 days. */
@@ -20138,6 +20750,11 @@ export type ApiKeyCategory = components["schemas"]["APIKeyCategory"];
 export type BucketWidth = components["schemas"]["BucketWidth"];
 export type LibraryListingModality = components["schemas"]["LibraryListingModality"];
 export type ResourceKind = components["schemas"]["ResourceKind"];
+export type TelemetryExportConfig = components["schemas"]["TelemetryExportConfig"];
+export type CreateTelemetryExportConfigRequest =
+  components["schemas"]["CreateTelemetryExportConfigRequest"];
+export type PatchTelemetryExportConfigRequest =
+  components["schemas"]["PatchTelemetryExportConfigRequest"];
 export type PaginationResponse = components["schemas"]["PaginationResponse"];
 export type VolumeTag = components["schemas"]["VolumeTag"];
 export type Volume = components["schemas"]["Volume"];
@@ -20206,6 +20823,7 @@ export type TeamTombstone = components["schemas"]["TeamTombstone"];
 export type UpdateTeamRequest = components["schemas"]["UpdateTeamRequest"];
 export type TeamEffectiveRole = components["schemas"]["TeamEffectiveRole"];
 export type TeamRole = components["schemas"]["TeamRole"];
+export type TeamUserAccessRole = components["schemas"]["TeamUserAccessRole"];
 export type TeamUser = components["schemas"]["TeamUser"];
 export type TeamUsers = components["schemas"]["TeamUsers"];
 export type CreateTeamUserRequest = components["schemas"]["CreateTeamUserRequest"];
@@ -20326,6 +20944,8 @@ export type AuditLogEventIdentityProviderDeleted =
   components["schemas"]["AuditLogEventIdentityProviderDeleted"];
 export type AuditLogEventIdentityProviderUpdated =
   components["schemas"]["AuditLogEventIdentityProviderUpdated"];
+export type AuditLogEventLoopsCheckpointTtlUpdated =
+  components["schemas"]["AuditLogEventLoopsCheckpointTtlUpdated"];
 export type AuditLogEventModelDeleted = components["schemas"]["AuditLogEventModelDeleted"];
 export type AuditLogEventModelDeployed = components["schemas"]["AuditLogEventModelDeployed"];
 export type AuditLogEventModelDeploymentActivated =
@@ -20351,6 +20971,8 @@ export type AuditLogEventOrganizationAccessSettingsUpdated =
   components["schemas"]["AuditLogEventOrganizationAccessSettingsUpdated"];
 export type AuditLogEventOrganizationApiKeySettingsUpdated =
   components["schemas"]["AuditLogEventOrganizationApiKeySettingsUpdated"];
+export type AuditLogEventOrganizationCheckpointTtlPolicyUpdated =
+  components["schemas"]["AuditLogEventOrganizationCheckpointTtlPolicyUpdated"];
 export type AuditLogEventPredefinedIdentityProviderConfig =
   components["schemas"]["AuditLogEventPredefinedIdentityProviderConfig"];
 export type AuditLogEventPromotionSettingsOverride =
@@ -20396,6 +21018,18 @@ export type AuditLogEventTelemetryExportDeleted =
   components["schemas"]["AuditLogEventTelemetryExportDeleted"];
 export type AuditLogEventTelemetryExportUpdated =
   components["schemas"]["AuditLogEventTelemetryExportUpdated"];
+export type AuditLogEventTrainingJobCheckpointTtlUpdated =
+  components["schemas"]["AuditLogEventTrainingJobCheckpointTtlUpdated"];
+export type AuditLogEventTrainingJobCreated =
+  components["schemas"]["AuditLogEventTrainingJobCreated"];
+export type AuditLogEventTrainingJobDeleted =
+  components["schemas"]["AuditLogEventTrainingJobDeleted"];
+export type AuditLogEventTrainingJobStopped =
+  components["schemas"]["AuditLogEventTrainingJobStopped"];
+export type AuditLogEventTrainingProjectCreated =
+  components["schemas"]["AuditLogEventTrainingProjectCreated"];
+export type AuditLogEventTrainingProjectDeleted =
+  components["schemas"]["AuditLogEventTrainingProjectDeleted"];
 export type AuditLogEventTrustRuleCreated = components["schemas"]["AuditLogEventTrustRuleCreated"];
 export type AuditLogEventTrustRuleDeleted = components["schemas"]["AuditLogEventTrustRuleDeleted"];
 export type AuditLogEventTrustRuleUpdated = components["schemas"]["AuditLogEventTrustRuleUpdated"];
@@ -20410,6 +21044,10 @@ export type AuditLogEventUserRoleUpdated = components["schemas"]["AuditLogEventU
 export type AuditLogEventUserTeamRoleUpdated =
   components["schemas"]["AuditLogEventUserTeamRoleUpdated"];
 export type AuditLogEventVolumeDeleted = components["schemas"]["AuditLogEventVolumeDeleted"];
+export type AuditLogEventVolumeSyncCanceled =
+  components["schemas"]["AuditLogEventVolumeSyncCanceled"];
+export type AuditLogEventVolumeSyncCreated =
+  components["schemas"]["AuditLogEventVolumeSyncCreated"];
 export type AuditLogEventVolumeTagDeleted = components["schemas"]["AuditLogEventVolumeTagDeleted"];
 export type AuditLogEventVolumeTagSet = components["schemas"]["AuditLogEventVolumeTagSet"];
 export type AuditLogEventVolumeUpdated = components["schemas"]["AuditLogEventVolumeUpdated"];
@@ -20426,6 +21064,8 @@ export type AuditLogEventWebhookSigningSecretRotated =
 export type AuditLogPromotionControlAction =
   components["schemas"]["AuditLogPromotionControlAction"];
 export type AuditLogSource = components["schemas"]["AuditLogSource"];
+export type AuditLogTrainingLifecycleReason =
+  components["schemas"]["AuditLogTrainingLifecycleReason"];
 export type ListAuditLogsResponse = components["schemas"]["ListAuditLogsResponse"];
 export type AuditLogEventTypeGroup = components["schemas"]["AuditLogEventTypeGroup"];
 export type AuditLogSortDirection = components["schemas"]["AuditLogSortDirection"];
@@ -20584,6 +21224,7 @@ export type CreateJobWeightConfig = components["schemas"]["CreateJobWeightConfig
 export type CreateTrainingJobAccelerator = components["schemas"]["CreateTrainingJobAccelerator"];
 export type CreateTrainingJobCompute = components["schemas"]["CreateTrainingJobCompute"];
 export type CreateTrainingJobImage = components["schemas"]["CreateTrainingJobImage"];
+export type CreateTrainingJobOidcConfig = components["schemas"]["CreateTrainingJobOIDCConfig"];
 export type CreateTrainingJobRuntime = components["schemas"]["CreateTrainingJobRuntime"];
 export type CreateTrainingJob = components["schemas"]["CreateTrainingJob"];
 export type DockerAuth = components["schemas"]["DockerAuth"];
@@ -20616,6 +21257,8 @@ export type StopTrainingJobResponse = components["schemas"]["StopTrainingJobResp
 export type TrainingJobCheckpoint = components["schemas"]["TrainingJobCheckpoint"];
 export type GetTrainingJobCheckpointsResponse =
   components["schemas"]["GetTrainingJobCheckpointsResponse"];
+export type TrainingJobCheckpointTombstone =
+  components["schemas"]["TrainingJobCheckpointTombstone"];
 export type SetTrainingJobCheckpointTtlRequest =
   components["schemas"]["SetTrainingJobCheckpointTtlRequest"];
 export type GetTrainingJobCheckpointFilesResponse =
@@ -20699,6 +21342,9 @@ export type PatchTeamTrainingGpuCapacityRequest =
   components["schemas"]["PatchTeamTrainingGpuCapacityRequest"];
 export type PatchTeamTrainingGpuCapacityResponse =
   components["schemas"]["PatchTeamTrainingGpuCapacityResponse"];
+export type TrainingCheckpointTtlPolicy = components["schemas"]["TrainingCheckpointTtlPolicy"];
+export type SetTrainingCheckpointTtlPolicyRequest =
+  components["schemas"]["SetTrainingCheckpointTtlPolicyRequest"];
 export type ActiveJobAtSubmit = components["schemas"]["ActiveJobAtSubmit"];
 export type CapacityAtSubmit = components["schemas"]["CapacityAtSubmit"];
 export type PendingJobAheadAtSubmit = components["schemas"]["PendingJobAheadAtSubmit"];
@@ -20725,6 +21371,7 @@ export type ModelApisUsageResult = components["schemas"]["ModelApisUsageResult"]
 export type ModelApisUsageResponse = components["schemas"]["ModelApisUsageResponse"];
 export type UsageDimension = components["schemas"]["UsageDimension"];
 export type EgressRestrictions = components["schemas"]["EgressRestrictions"];
+export type LlmMetricsEndpointRequest = components["schemas"]["LLMMetricsEndpointRequest"];
 export type LlmRuntime = components["schemas"]["LLMRuntime"];
 export type RuntimeOidc = components["schemas"]["RuntimeOidc"];
 export type CreateLlmModelRequest = components["schemas"]["CreateLLMModelRequest"];
@@ -20847,6 +21494,7 @@ export type CreateAccessAssignmentRequest = components["schemas"]["CreateAccessA
 export type AccessAssignmentTombstone = components["schemas"]["AccessAssignmentTombstone"];
 export type AccessCheck = components["schemas"]["AccessCheck"];
 export type CheckAccessRequest = components["schemas"]["CheckAccessRequest"];
+export type AccessCheckDisallowedReason = components["schemas"]["AccessCheckDisallowedReason"];
 export type AccessCheckResult = components["schemas"]["AccessCheckResult"];
 export type CheckAccessResponse = components["schemas"]["CheckAccessResponse"];
 export type TokenExchangeRequest = components["schemas"]["TokenExchangeRequest"];
@@ -20936,14 +21584,6 @@ export type CreateGridConnectionRequest = components["schemas"]["CreateGridConne
 export type GridConnectionTombstone = components["schemas"]["GridConnectionTombstone"];
 export type UpdateGridConnectionRequest = components["schemas"]["UpdateGridConnectionRequest"];
 export type GridRouteClassifiersResponse = components["schemas"]["GridRouteClassifiersResponse"];
-export type GridMachineUser = components["schemas"]["GridMachineUser"];
-export type GridMachineUsersResponse = components["schemas"]["GridMachineUsersResponse"];
-export type CreateGridMachineUserApiKeyRequest =
-  components["schemas"]["CreateGridMachineUserAPIKeyRequest"];
-export type CreateGridMachineUserRequest = components["schemas"]["CreateGridMachineUserRequest"];
-export type CreatedGridMachineUser = components["schemas"]["CreatedGridMachineUser"];
-export type GridMachineUserTombstone = components["schemas"]["GridMachineUserTombstone"];
-export type UpdateGridMachineUserRequest = components["schemas"]["UpdateGridMachineUserRequest"];
 export type EndpointTarget = components["schemas"]["EndpointTarget"];
 export type Endpoint = components["schemas"]["Endpoint"];
 export type GatewayEndpointProvider = components["schemas"]["GatewayEndpointProvider"];
@@ -21046,6 +21686,8 @@ export type CreateDriveRequest = components["schemas"]["CreateDriveRequest"];
 export type UpdateDriveRequest = components["schemas"]["UpdateDriveRequest"];
 export type Drive = components["schemas"]["Drive"];
 export type ListDrivesResponse = components["schemas"]["ListDrivesResponse"];
+export type GetTelemetryExportConfigParams =
+  components["schemas"]["GetTelemetryExportConfigParams"];
 export type GetVolumesParams = components["schemas"]["GetVolumesParams"];
 export type GetVolumesNamespacesParams = components["schemas"]["GetVolumesNamespacesParams"];
 export type GetVolumesSyncsParams = components["schemas"]["GetVolumesSyncsParams"];
@@ -21120,6 +21762,7 @@ export type GetAccessIdentityProvidersParams =
   components["schemas"]["GetAccessIdentityProvidersParams"];
 export type GetAccessTrustRulesParams = components["schemas"]["GetAccessTrustRulesParams"];
 export type GetAccessRolesParams = components["schemas"]["GetAccessRolesParams"];
+export type DeleteAccessRolesParams = components["schemas"]["DeleteAccessRolesParams"];
 export type GetAccessRolesRoleIdParams = components["schemas"]["GetAccessRolesRoleIdParams"];
 export type GetAccessAssignmentsParams = components["schemas"]["GetAccessAssignmentsParams"];
 export type GetGatewayEventsParams = components["schemas"]["GetGatewayEventsParams"];
@@ -21133,7 +21776,6 @@ export type GetGridTeamSettingsUsersUserIdParams =
   components["schemas"]["GetGridTeamSettingsUsersUserIdParams"];
 export type GetGridConnectionsParams = components["schemas"]["GetGridConnectionsParams"];
 export type GetGridRouteClassifiersParams = components["schemas"]["GetGridRouteClassifiersParams"];
-export type GetGridMachineUsersParams = components["schemas"]["GetGridMachineUsersParams"];
 export type GetSandboxMetricsParams = components["schemas"]["GetSandboxMetricsParams"];
 export type GetSandboxLogsParams = components["schemas"]["GetSandboxLogsParams"];
 export type ListSandboxesParams = components["schemas"]["ListSandboxesParams"];
