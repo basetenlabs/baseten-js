@@ -55,10 +55,14 @@ export interface SignProcessWebhookEventRequest {
  * `ProcessExitedEvent` for `process.exited`. Being plain JSON, it serializes
  * back with `JSON.stringify`.
  *
+ * An event type this version of the SDK does not know yet, added to the API
+ * later, is returned as received, without field checks: give a `switch` on
+ * `type` a `default` branch for it.
+ *
  * Throws {@link SandboxWebhookError} when the signature is missing or does not
- * match, the webhook is too old, or the body is not a valid event of a type
- * this version of the SDK knows. Answer the request with an error status then,
- * and do not act on it.
+ * match, the webhook is too old, or the body is not a JSON object with a string
+ * `type`, or not a valid event of a type this SDK knows. Answer the request
+ * with an error status then, and do not act on it.
  */
 export async function verifyProcessWebhookEvent(
   request: VerifyProcessWebhookEventRequest,
@@ -89,11 +93,10 @@ export async function verifyProcessWebhookEvent(
   checkAge(fields, maxAgeMs);
   const kind = fields.type;
   if (typeof kind !== "string") throw new SandboxWebhookError("webhook has no event type");
-  if (!Object.hasOwn(EVENT_CHECKS, kind)) {
-    throw new SandboxWebhookError(
-      `webhook event type ${JSON.stringify(kind)} is not known to this version of the SDK`,
-    );
-  }
+  // Event types added after this SDK was released still parse, as in the Go
+  // and Python SDKs: there are no field checks for them, so they are
+  // returned as received.
+  if (!Object.hasOwn(EVENT_CHECKS, kind)) return fields as unknown as ProcessWebhookEvent;
   const problem = EVENT_CHECKS[kind as ProcessWebhookEvent["type"]](fields);
   if (problem !== undefined) {
     throw new SandboxWebhookError(`webhook is not a valid ${kind} event: ${problem}`);

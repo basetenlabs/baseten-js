@@ -164,9 +164,12 @@ describe("process webhooks", () => {
     await expect(verifySigned(raw)).rejects.toThrow(/timestamp/);
   });
 
-  it("rejects an event type this SDK does not know", async () => {
-    const raw = JSON.stringify({ type: "process.started", pid: "42", timestamp: now() });
-    await expect(verifySigned(raw)).rejects.toThrow(/"process.started" is not known/);
+  it("parses an event type this SDK does not know", async () => {
+    // A newer sandbox may send event types this SDK does not model yet.
+    const raw = JSON.stringify({ type: "process.started", pid: 42, timestamp: now() });
+    const event = await verifySigned(raw);
+    expect(event.type).toBe("process.started");
+    expect(JSON.stringify(event)).toBe(raw);
   });
 
   it.each([
