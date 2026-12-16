@@ -114,13 +114,16 @@ export async function signProcessWebhookEvent(
 }
 
 // Field checks for each event type, keyed so that a type added to the
-// generated union does not compile until it has its own. Each returns what is
-// wrong, or undefined when the event is valid.
+// generated union does not compile until it has its own, and each typed by
+// the generated event so that a field added to the spec does not compile
+// until it is checked. Each returns what is wrong, or undefined when the event
+// is valid.
 const EVENT_CHECKS: {
   [K in ProcessWebhookEvent["type"]]: (event: Record<string, unknown>) => string | undefined;
 } = {
   "process.exited": (event) =>
-    firstProblem(event, {
+    firstProblem<ProcessExitedEvent>(event, {
+      type: (value) => value === "process.exited",
       sandbox: optional(isString),
       pid: isString,
       name: isString,
@@ -142,11 +145,11 @@ const EXIT_STATUSES: Record<ProcessExitedEvent["status"], true> = {
   stopped: true,
 };
 
-function firstProblem(
+function firstProblem<Event>(
   event: Record<string, unknown>,
-  checks: Record<string, (value: unknown) => boolean>,
+  checks: { [K in keyof Event]-?: (value: unknown) => boolean },
 ): string | undefined {
-  for (const [field, check] of Object.entries(checks)) {
+  for (const [field, check] of Object.entries<(value: unknown) => boolean>(checks)) {
     if (!check(event[field])) return `${field} is ${JSON.stringify(event[field]) ?? "missing"}`;
   }
   return undefined;
