@@ -41,8 +41,6 @@ import type {
   CreateEndpointRequest,
   CreateEnvironmentRequest,
   CreateGridConnectionRequest,
-  CreateGridMachineUserApiKeyRequest,
-  CreateGridMachineUserRequest,
   CreateGridRouteRequest,
   CreateGridTokenRequest,
   CreateGroupRequest,
@@ -70,18 +68,19 @@ import type {
   CreateServiceAccountRequest,
   CreateTeamRequest,
   CreateTeamUserRequest,
+  CreateTelemetryExportConfigRequest,
   CreateTokenRequest,
   CreateTrainingJobRequest,
   CreateTrainingJobResponse,
   CreateVolumeSyncRequest,
   CreateVolumeTokenRequest,
   CreateVolumeTokenResponse,
-  CreatedGridMachineUser,
   CreatedModelDeployment,
   DeactivateLoopsDeploymentResponse,
   DeactivateLoopsRunResponse,
   DeactivateLoopsSamplerResponse,
   DeactivateResponse,
+  DeleteAccessRolesParams,
   DeleteDriveParams,
   DeleteImageParams,
   DeleteImageTagParams,
@@ -143,7 +142,6 @@ import type {
   GetExploreMetadataParams,
   GetGatewayEventsParams,
   GetGridConnectionsParams,
-  GetGridMachineUsersParams,
   GetGridRouteClassifiersParams,
   GetGridRoutesParams,
   GetGridRoutesUsageParams,
@@ -200,6 +198,7 @@ import type {
   GetTeamsModelsParams,
   GetTeamsParams,
   GetTeamsUsersParams,
+  GetTelemetryExportConfigParams,
   GetTrainingGpuCapacityResponse,
   GetTrainingJobCheckpointFilesResponse,
   GetTrainingJobCheckpointsResponse,
@@ -224,9 +223,6 @@ import type {
   GridConnection,
   GridConnectionTombstone,
   GridConnectionsResponse,
-  GridMachineUser,
-  GridMachineUserTombstone,
-  GridMachineUsersResponse,
   GridRoute,
   GridRouteClassifier,
   GridRouteClassifiersResponse,
@@ -298,6 +294,7 @@ import type {
   PatchLoopsUserConfigResponse,
   PatchTeamTrainingGpuCapacityRequest,
   PatchTeamTrainingGpuCapacityResponse,
+  PatchTelemetryExportConfigRequest,
   PatchVolumeRequest,
   PatchVolumeResponse,
   PredefinedIdentityProviders,
@@ -333,6 +330,7 @@ import type {
   ServiceAccount,
   ServiceAccounts,
   SetLoopsCheckpointTtlRequest,
+  SetTrainingCheckpointTtlPolicyRequest,
   SetTrainingJobCheckpointTtlRequest,
   SetVolumeTagRequest,
   SetVolumeTagResponse,
@@ -351,12 +349,15 @@ import type {
   TeamUserTombstone,
   TeamUsers,
   Teams,
+  TelemetryExportConfig,
   TerminateReplicaResponse,
   Token,
   TokenExchangeRequest,
   TokenExchangeResponse,
   ToolCallUsageResponse,
+  TrainingCheckpointTtlPolicy,
   TrainingJobCheckpoint,
+  TrainingJobCheckpointTombstone,
   TrainingJobTombstone,
   TrainingProjectTombstone,
   UpdateAccessRoleRequest,
@@ -376,7 +377,6 @@ import type {
   UpdateEnvironmentRequest,
   UpdateEnvironmentResponse,
   UpdateGridConnectionRequest,
-  UpdateGridMachineUserRequest,
   UpdateGridRouteRequest,
   UpdateGridTeamSettingsRequest,
   UpdateGridUserSettingsRequest,
@@ -583,12 +583,15 @@ export class ApiClient {
   }
 
   /** Deletes a custom role */
-  async deleteAccessRoles(params: { role_id: string }): Promise<AccessRoleTombstone> {
+  async deleteAccessRoles(params: {
+    role_id: string;
+    params?: DeleteAccessRolesParams;
+  }): Promise<AccessRoleTombstone> {
     return this._doJson<AccessRoleTombstone>({
       method: "DELETE",
       pathFmt: "/v1/access/roles/{}",
       pathArgs: [params.role_id],
-      query: null,
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -676,35 +679,6 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/grid/connections/{}",
       pathArgs: [params.connection_id],
-      query: null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Deletes a machine user */
-  async deleteGridMachineUsers(params: {
-    machine_user_id: string;
-  }): Promise<GridMachineUserTombstone> {
-    return this._doJson<GridMachineUserTombstone>({
-      method: "DELETE",
-      pathFmt: "/v1/grid/machine_users/{}",
-      pathArgs: [params.machine_user_id],
-      query: null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Revokes a machine user's API key */
-  async deleteGridMachineUsersApiKeys(params: {
-    machine_user_id: string;
-    api_key_prefix: string;
-  }): Promise<ApiKeyTombstone> {
-    return this._doJson<ApiKeyTombstone>({
-      method: "DELETE",
-      pathFmt: "/v1/grid/machine_users/{}/api_keys/{}",
-      pathArgs: [params.machine_user_id, params.api_key_prefix],
       query: null,
       body: null,
       errorCodes: null,
@@ -1037,6 +1011,22 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/training_projects/{}/jobs/{}",
       pathArgs: [params.training_project_id, params.training_job_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a training job checkpoint */
+  async deleteTrainingProjectsJobsCheckpoints(params: {
+    training_project_id: string;
+    training_job_id: string;
+    checkpoint_id: string;
+  }): Promise<TrainingJobCheckpointTombstone> {
+    return this._doJson<TrainingJobCheckpointTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/training_projects/{}/jobs/{}/checkpoints/{}",
+      pathArgs: [params.training_project_id, params.training_job_id, params.checkpoint_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -1587,46 +1577,6 @@ export class ApiClient {
       method: "GET",
       pathFmt: "/v1/grid/connections/{}",
       pathArgs: [params.connection_id],
-      query: null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Lists machine users */
-  async getGridMachineUsers(params?: {
-    params?: GetGridMachineUsersParams;
-  }): Promise<GridMachineUsersResponse> {
-    return this._doJson<GridMachineUsersResponse>({
-      method: "GET",
-      pathFmt: "/v1/grid/machine_users",
-      pathArgs: [],
-      query: params?.params ?? null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Lists a machine user's API keys */
-  async getGridMachineUsersApiKeys(params: { machine_user_id: string }): Promise<ApiKeys> {
-    return this._doJson<ApiKeys>({
-      method: "GET",
-      pathFmt: "/v1/grid/machine_users/{}/api_keys",
-      pathArgs: [params.machine_user_id],
-      query: null,
-      body: null,
-      errorCodes: null,
-    });
-  }
-
-  /** Gets a machine user */
-  async getGridMachineUsersMachineUserId(params: {
-    machine_user_id: string;
-  }): Promise<GridMachineUser> {
-    return this._doJson<GridMachineUser>({
-      method: "GET",
-      pathFmt: "/v1/grid/machine_users/{}",
-      pathArgs: [params.machine_user_id],
       query: null,
       body: null,
       errorCodes: null,
@@ -2776,11 +2726,37 @@ export class ApiClient {
     });
   }
 
+  /** Gets the telemetry export configuration */
+  async getTelemetryExportConfig(params?: {
+    params?: GetTelemetryExportConfigParams;
+  }): Promise<TelemetryExportConfig> {
+    return this._doJson<TelemetryExportConfig>({
+      method: "GET",
+      pathFmt: "/v1/telemetry_export_config",
+      pathArgs: [],
+      query: params?.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Gets training GPU capacity */
   async getTrainingCapacity(): Promise<GetTrainingGpuCapacityResponse> {
     return this._doJson<GetTrainingGpuCapacityResponse>({
       method: "GET",
       pathFmt: "/v1/training/capacity",
+      pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets the organization's checkpoint TTL policy */
+  async getTrainingCheckpointTtlPolicy(): Promise<TrainingCheckpointTtlPolicy> {
+    return this._doJson<TrainingCheckpointTtlPolicy>({
+      method: "GET",
+      pathFmt: "/v1/training/checkpoint_ttl_policy",
       pathArgs: [],
       query: null,
       body: null,
@@ -3371,21 +3347,6 @@ export class ApiClient {
     });
   }
 
-  /** Updates a machine user */
-  async patchGridMachineUsers(params: {
-    machine_user_id: string;
-    request: UpdateGridMachineUserRequest;
-  }): Promise<GridMachineUser> {
-    return this._doJson<GridMachineUser>({
-      method: "PATCH",
-      pathFmt: "/v1/grid/machine_users/{}",
-      pathArgs: [params.machine_user_id],
-      query: null,
-      body: params.request,
-      errorCodes: null,
-    });
-  }
-
   /** Updates a route */
   async patchGridRoutes(params: {
     route_id: string;
@@ -3648,6 +3609,21 @@ export class ApiClient {
       method: "PATCH",
       pathFmt: "/v1/teams/{}/users/{}",
       pathArgs: [params.team_id, params.user_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Partially updates a telemetry export configuration */
+  async patchTelemetryExportConfig(params: {
+    id: string;
+    request: PatchTelemetryExportConfigRequest;
+  }): Promise<TelemetryExportConfig> {
+    return this._doJson<TelemetryExportConfig>({
+      method: "PATCH",
+      pathFmt: "/v1/telemetry_export_config/{}",
+      pathArgs: [params.id],
       query: null,
       body: params.request,
       errorCodes: null,
@@ -3959,35 +3935,6 @@ export class ApiClient {
       method: "POST",
       pathFmt: "/v1/grid/connections",
       pathArgs: [],
-      query: null,
-      body: params.request,
-      errorCodes: null,
-    });
-  }
-
-  /** Creates a machine user */
-  async postGridMachineUsers(params: {
-    request: CreateGridMachineUserRequest;
-  }): Promise<CreatedGridMachineUser> {
-    return this._doJson<CreatedGridMachineUser>({
-      method: "POST",
-      pathFmt: "/v1/grid/machine_users",
-      pathArgs: [],
-      query: null,
-      body: params.request,
-      errorCodes: null,
-    });
-  }
-
-  /** Creates an API key for a machine user */
-  async postGridMachineUsersApiKeys(params: {
-    machine_user_id: string;
-    request: CreateGridMachineUserApiKeyRequest;
-  }): Promise<ApiKey> {
-    return this._doJson<ApiKey>({
-      method: "POST",
-      pathFmt: "/v1/grid/machine_users/{}/api_keys",
-      pathArgs: [params.machine_user_id],
       query: null,
       body: params.request,
       errorCodes: null,
@@ -4811,6 +4758,20 @@ export class ApiClient {
     });
   }
 
+  /** Creates a telemetry export configuration */
+  async postTelemetryExportConfig(params: {
+    request: CreateTelemetryExportConfigRequest;
+  }): Promise<TelemetryExportConfig> {
+    return this._doJson<TelemetryExportConfig>({
+      method: "POST",
+      pathFmt: "/v1/telemetry_export_config",
+      pathArgs: [],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
   /** Creates a sandbox or drive access token */
   async postToken(params: { request: CreateTokenRequest }): Promise<Token> {
     return this._doJson<Token>({
@@ -5041,6 +5002,20 @@ export class ApiClient {
       method: "PUT",
       pathFmt: "/v1/loops/checkpoints/{}/ttl",
       pathArgs: [params.checkpoint_id],
+      query: null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Sets the organization's checkpoint TTL policy */
+  async putTrainingCheckpointTtlPolicy(params: {
+    request: SetTrainingCheckpointTtlPolicyRequest;
+  }): Promise<TrainingCheckpointTtlPolicy> {
+    return this._doJson<TrainingCheckpointTtlPolicy>({
+      method: "PUT",
+      pathFmt: "/v1/training/checkpoint_ttl_policy",
+      pathArgs: [],
       query: null,
       body: params.request,
       errorCodes: null,
