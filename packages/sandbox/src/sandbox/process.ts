@@ -142,6 +142,17 @@ export interface SandboxProcessExecStreamRequest {
 
   /** Ports the process must be listening on before the call returns. */
   waitForPorts?: number[];
+
+  /**
+   * URL the sandbox POSTs a signed `process.exited` webhook to when the
+   * process ends for good, not when it is restarted after a failure. Requires
+   * {@link callbackSecret}. Check and parse it with
+   * {@link verifyProcessWebhookEvent}.
+   */
+  callbackUrl?: string;
+
+  /** Key the webhook is signed with, at least 32 characters. Never returned by the API. */
+  callbackSecret?: string;
   callOptions?: CallOptions;
 }
 
@@ -444,6 +455,8 @@ function processRequestToApi(request: SandboxProcessExecStreamRequest): ProcessR
     maxRestarts: request.maxRestarts,
     stdin: request.stdin,
     waitForPorts: request.waitForPorts,
+    callbackUrl: request.callbackUrl,
+    callbackSecret: request.callbackSecret,
   };
 }
 

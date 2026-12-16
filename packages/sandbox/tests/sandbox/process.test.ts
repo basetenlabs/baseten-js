@@ -84,6 +84,8 @@ function streamed(chunks: string[]): { response: Response; cancelled: () => bool
   return { response: new Response(body), cancelled: () => cancelled };
 }
 
+const CALLBACK_SECRET = "s".repeat(32);
+
 function gateway(): Response {
   return new Response("bad gateway", { status: 502 });
 }
@@ -120,6 +122,8 @@ describe("SandboxProcess", () => {
       maxRestarts: 3,
       stdin: true,
       waitForPorts: [3000],
+      callbackUrl: "https://hooks.example/exit",
+      callbackSecret: CALLBACK_SECRET,
       waitForCompletion: true,
     });
     expect(requests[0]!.method).toBe("POST");
@@ -135,6 +139,8 @@ describe("SandboxProcess", () => {
       maxRestarts: 3,
       stdin: true,
       waitForPorts: [3000],
+      callbackUrl: "https://hooks.example/exit",
+      callbackSecret: CALLBACK_SECRET,
       waitForCompletion: true,
     });
     expect(info).toEqual({
@@ -309,6 +315,25 @@ describe("SandboxProcess", () => {
     expect(events[1]).toEqual({ type: "output", stream: "stdout", text: "Continue? " });
     expect(events[2]).toEqual({ type: "output", stream: "stderr", text: "" });
     expect(events[3]).toMatchObject({ type: "exit", process: { status: "completed" } });
+  });
+
+  it("sends the exit webhook callback when streaming an exec", async () => {
+    const result = JSON.stringify(apiProcess({ status: "completed", exitCode: 0 }));
+    const { response } = streamed([`${JSON.stringify({ type: "result", data: result })}\n`]);
+    const { sandbox, requests } = fakeSandbox(() => response);
+    for await (const _ of sandbox.process.execStream({
+      command: "echo hi",
+      callbackUrl: "https://hooks.example/exit",
+      callbackSecret: CALLBACK_SECRET,
+    })) {
+      // Drained only to send the request.
+    }
+    expect(jsonBody(requests[0]!)).toEqual({
+      command: "echo hi",
+      callbackUrl: "https://hooks.example/exit",
+      callbackSecret: CALLBACK_SECRET,
+      waitForCompletion: true,
+    });
   });
 
   it("fails an exec stream that ends without an exit", async () => {

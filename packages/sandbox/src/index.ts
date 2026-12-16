@@ -19,6 +19,7 @@ export {
   SandboxFileSystemCopyError,
   SandboxGatewayError,
   SandboxProcessWaitTimeoutError,
+  SandboxWebhookError,
 } from "./errors";
 export type {
   SandboxEnvValue,
@@ -143,6 +144,16 @@ export {
   type SandboxProcessWriteStdinRequest,
 } from "./sandbox/process";
 export { Sandbox } from "./sandbox/sandbox";
+export {
+  SANDBOX_WEBHOOK_SIGNATURE_HEADER,
+  signProcessWebhookEvent,
+  verifyProcessWebhookEvent,
+  type SignProcessWebhookEventRequest,
+  type VerifyProcessWebhookEventRequest,
+} from "./webhooks";
+// The webhook body is the generated event union, so a receiver can name it
+// without depending on the client package itself.
+export type { ProcessExitedEvent, ProcessWebhookEvent } from "@basetenlabs/client/sandboxapi";
 export {
   VolumeClient,
   type VolumeCreateRequest,
