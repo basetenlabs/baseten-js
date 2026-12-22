@@ -74,6 +74,10 @@ export interface SandboxClientOptions {
    * downloads. Supported undici versions are 7.19.0 and newer 7.x, plus 8.x on
    * Node 26 and newer. Other versions count as not installed.
    *
+   * With undici on Linux, sandbox hostnames are also resolved with
+   * node:dns's `Resolver`, unless {@link nodeUndiciDefaultHostResolve} is
+   * set. See there.
+   *
    * When unset, undici is used if a supported version is installed and the
    * app has not set its own global dispatcher, such as a proxy. A plain undici
    * `Agent` set as the global dispatcher cannot be told apart from the one
@@ -84,6 +88,24 @@ export interface SandboxClientOptions {
    * outside Node, or when `fetch` is supplied.
    */
   nodeUndici?: boolean;
+
+  /**
+   * Whether the undici `Agent` from {@link nodeUndici} resolves every hostname
+   * with Node's default `dns.lookup`.
+   *
+   * When unset or `false`, on Linux, the hostnames of sandboxes this client
+   * returns are resolved with node:dns's `Resolver`, which sends its A and
+   * AAAA queries without Node's thread pool. `dns.lookup` runs on that pool,
+   * 4 threads by default, so working with many sandboxes at once would
+   * otherwise queue their lookups 4 at a time. Answers are not cached. Other
+   * hostnames, other platforms, and sandbox hostnames the `Resolver` cannot
+   * answer use `dns.lookup`. Sandbox hostnames resolved this way skip
+   * `/etc/hosts` and nsswitch.
+   *
+   * `true` uses `dns.lookup` for every hostname. Has no effect when undici is
+   * not used.
+   */
+  nodeUndiciDefaultHostResolve?: boolean;
 
   /** Retry budgets for transient failures. */
   retries?: SandboxRetryOptions;
@@ -237,7 +259,11 @@ export class SandboxClient {
 
   constructor(options: SandboxClientOptions) {
     this.#options = { ...options };
-    this.#transport = new Transport({ fetch: options.fetch, nodeUndici: options.nodeUndici });
+    this.#transport = new Transport({
+      fetch: options.fetch,
+      nodeUndici: options.nodeUndici,
+      nodeUndiciDefaultHostResolve: options.nodeUndiciDefaultHostResolve,
+    });
     this.#tokens = this.#newTokens();
     this.#authenticate();
   }
@@ -441,7 +467,11 @@ export class SandboxClient {
   #shareFrom(other: SandboxClient): void {
     const mine = this.#options;
     const theirs = other.#options;
-    if (mine.fetch === theirs.fetch && mine.nodeUndici === theirs.nodeUndici) {
+    if (
+      mine.fetch === theirs.fetch &&
+      mine.nodeUndici === theirs.nodeUndici &&
+      mine.nodeUndiciDefaultHostResolve === theirs.nodeUndiciDefaultHostResolve
+    ) {
       this.#transport = other.#transport;
     }
     // The token is minted through the transport and with the headers, so a
@@ -469,6 +499,7 @@ export class SandboxClient {
   }
 
   #sandboxOptions(name: string, url: string): SandboxOptions {
+    this.#transport.addSandboxUrl(url);
     return {
       name,
       url,
