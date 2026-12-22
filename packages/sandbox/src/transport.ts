@@ -1,9 +1,11 @@
 import { defaultFetch } from "@basetenlabs/client";
+import { type SandboxHostLookup, sandboxHostLookup } from "./lookup";
 
 /** Options that decide which fetch requests are sent with. */
 export interface TransportOptions {
   fetch?: typeof fetch;
   nodeUndici?: boolean;
+  nodeUndiciDefaultHostResolve?: boolean;
 }
 
 /**
@@ -14,9 +16,24 @@ export interface TransportOptions {
 export class Transport {
   private readonly options: TransportOptions;
   private selected?: Promise<typeof fetch>;
+  private hostLookup?: SandboxHostLookup;
 
   constructor(options: TransportOptions) {
     this.options = options;
+  }
+
+  /**
+   * Notes the URL of a sandbox's execution API, so that on Node, connections
+   * to its hostname skip the thread pool for DNS. See lookup.ts.
+   */
+  addSandboxUrl(url: string): void {
+    if (!this.mayUseUndici() || this.options.nodeUndiciDefaultHostResolve === true) return;
+    this.hostLookup ??= sandboxHostLookup();
+    this.hostLookup?.addSandboxUrl(url);
+  }
+
+  private mayUseUndici(): boolean {
+    return this.options.fetch === undefined && this.options.nodeUndici !== false && isNode();
   }
 
   readonly fetch: typeof fetch = async (input, init) => {
@@ -26,7 +43,7 @@ export class Transport {
 
   private async select(): Promise<typeof fetch> {
     if (this.options.fetch !== undefined) return this.options.fetch;
-    if (this.options.nodeUndici === false || !isNode()) return defaultFetch;
+    if (!this.mayUseUndici()) return defaultFetch;
     const undici = undiciForNodeHttp2();
     if (typeof undici === "string") {
       if (this.options.nodeUndici === true) {
@@ -37,10 +54,14 @@ export class Transport {
     // Never closed, same as Node's own default Agent, which neither undici nor
     // Node ever closes: idle connections close after undici's 4s keep-alive
     // and never keep the process alive.
+    if (this.options.nodeUndiciDefaultHostResolve !== true) {
+      this.hostLookup ??= sandboxHostLookup();
+    }
     const dispatcher = new undici.Agent({
       allowH2: true,
       initialWindowSize: HTTP2_STREAM_WINDOW_BYTES,
       connectionWindowSize: HTTP2_CONNECTION_WINDOW_BYTES,
+      ...(this.hostLookup && { connect: { lookup: this.hostLookup.lookup } }),
     });
     // Node's fetch accepts a dispatcher, which its RequestInit type omits.
     return (input, init) => defaultFetch(input, { ...init, dispatcher } as RequestInit);

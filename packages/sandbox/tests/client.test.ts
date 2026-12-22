@@ -480,6 +480,18 @@ describe("SandboxClient", () => {
     expect(replacement.mints()).toBe(1);
   });
 
+  it("gives a clone that changes nodeUndiciDefaultHostResolve its own connections", async () => {
+    const server = fakeServer(() => apiSandbox("sb-1"));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const same = client.withOptions({ nodeUndiciDefaultHostResolve: undefined });
+    const optedOut = client.withOptions({ nodeUndiciDefaultHostResolve: true });
+    await client.getInfo({ name: "sb-1" });
+    await same.getInfo({ name: "sb-1" });
+    expect(server.mints()).toBe(1);
+    await optedOut.getInfo({ name: "sb-1" });
+    expect(server.mints()).toBe(2);
+  });
+
   it("mints a separate token for a clone with other headers", async () => {
     const server = fakeServer(() => apiSandbox("sb-1"));
     const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });

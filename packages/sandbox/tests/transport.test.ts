@@ -50,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setRequireForTests(undefined);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   globals[UNDICI_GLOBAL_DISPATCHER_1] = before1;
@@ -93,6 +94,27 @@ describe("Transport", () => {
     } finally {
       delete (process.versions as Record<string, string>).deno;
     }
+  });
+
+  it("never loads node:dns outside Node or without undici", async () => {
+    const getBuiltinModule = vi.spyOn(process, "getBuiltinModule");
+    Object.defineProperty(process.versions, "deno", { value: "2.0.0", configurable: true });
+    try {
+      useUndici("undici-8");
+      stubGlobalFetch();
+      for (const options of [{}, { nodeUndici: false }, { fetch: globalThis.fetch }]) {
+        const transport = new Transport(options);
+        transport.addSandboxUrl("https://sbx-1.b10.co");
+        await transport.fetch("https://sbx-1.b10.co");
+      }
+    } finally {
+      delete (process.versions as Record<string, string>).deno;
+    }
+    useModules({});
+    const transport = new Transport({ nodeUndici: false });
+    transport.addSandboxUrl("https://sbx-1.b10.co");
+    await transport.fetch("https://sbx-1.b10.co");
+    expect(getBuiltinModule).not.toHaveBeenCalledWith("node:dns");
   });
 
   it("falls back to the global fetch when undici is not installed", async () => {
@@ -236,5 +258,73 @@ describe.each(["undici-7", "undici-8"] as const)("Transport with %s", (undici) =
     await expect(new Transport({ nodeUndici: true }).fetch("https://example.com")).rejects.toThrow(
       "nodeUndici is true, but undici cannot be used: the app has set its own global dispatcher (ProxyAgent)",
     );
+  });
+
+  it.runIf(usable)("resolves sandbox hostnames with node:dns's Resolver", async () => {
+    vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+    const port = new URL(origin).port;
+    const queried: string[] = [];
+    const looked: string[] = [];
+    const realGet = process.getBuiltinModule.bind(process);
+    const realDns = realGet("node:dns");
+    vi.spyOn(process, "getBuiltinModule").mockImplementation(((id: string) => {
+      if (id !== "node:dns") return realGet(id);
+      type Callback = (error: Error | null, addresses: string[]) => void;
+      return {
+        Resolver: class {
+          resolve4(hostname: string, callback: Callback) {
+            queried.push(hostname);
+            callback(null, ["127.0.0.1"]);
+          }
+          resolve6(_hostname: string, callback: Callback) {
+            callback(Object.assign(new Error("ENODATA"), { code: "ENODATA" }), []);
+          }
+        },
+        lookup: (hostname: string, options: object, callback: Function) => {
+          looked.push(hostname);
+          realDns.lookup(hostname, options, callback as never);
+        },
+      };
+    }) as typeof process.getBuiltinModule);
+    const platform = vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+    const transport = new Transport({ nodeUndici: true });
+    transport.addSandboxUrl(`https://sbx-1.sandbox.test:${port}/`);
+    platform.mockRestore();
+    const sandbox = await transport.fetch(`https://sbx-1.sandbox.test:${port}/`);
+    expect(await sandbox.json()).toMatchObject({ httpVersion: "2.0" });
+    const other = await transport.fetch(origin);
+    expect(await other.json()).toMatchObject({ httpVersion: "2.0" });
+    expect(queried).toEqual(["sbx-1.sandbox.test"]);
+    expect(looked).toEqual(["localhost"]);
+  });
+
+  it.runIf(usable)("leaves sandbox hostnames to dns.lookup when opted out", async () => {
+    vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+    const platform = vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+    const getBuiltinModule = vi.spyOn(process, "getBuiltinModule");
+    try {
+      const transport = new Transport({ nodeUndici: true, nodeUndiciDefaultHostResolve: true });
+      transport.addSandboxUrl(origin);
+      const response = await transport.fetch(origin);
+      expect(await response.json()).toMatchObject({ httpVersion: "2.0" });
+    } finally {
+      platform.mockRestore();
+    }
+    expect(getBuiltinModule).not.toHaveBeenCalledWith("node:dns");
+  });
+
+  it.runIf(usable)("leaves sandbox hostnames to dns.lookup off Linux", async () => {
+    vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+    const platform = vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+    const getBuiltinModule = vi.spyOn(process, "getBuiltinModule");
+    try {
+      const transport = new Transport({ nodeUndici: true });
+      transport.addSandboxUrl(origin);
+      const response = await transport.fetch(origin);
+      expect(await response.json()).toMatchObject({ httpVersion: "2.0" });
+    } finally {
+      platform.mockRestore();
+    }
+    expect(getBuiltinModule).not.toHaveBeenCalledWith("node:dns");
   });
 });
