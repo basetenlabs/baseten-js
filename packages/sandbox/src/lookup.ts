@@ -105,16 +105,20 @@ export class SandboxHostLookup {
 
   /**
    * A drop-in for dns.lookup, given to the Agent's sockets. Family 4 or 6
-   * asks for that family only. Any other family asks for both in parallel,
-   * IPv4 first, which is what Node's happy eyeballs (autoSelectFamily) asks
-   * for with `all: true`.
+   * asks for that family only. Any other family with `all: true`, which is
+   * what Node's happy eyeballs (autoSelectFamily, on by default) asks for,
+   * asks for both in parallel, IPv4 first. A single address of any family
+   * is left to dns.lookup: that only happens when the app turned happy
+   * eyeballs off, and then dns.lookup's own choice between IPv4 and IPv6
+   * (dnsResultOrder, getaddrinfo's address sorting) must decide.
    */
   readonly lookup: LookupFunction = (hostname, options, callback) => {
-    if (!this.sandboxHosts.has(hostname)) {
+    const family = familyNumber(options.family);
+    if (!this.sandboxHosts.has(hostname) || (family === 0 && options.all !== true)) {
       this.dns.lookup(hostname, options, callback);
       return;
     }
-    this.resolve(hostname, familyNumber(options.family)).then(
+    this.resolve(hostname, family).then(
       (addresses) => {
         if (addresses === undefined) {
           this.dns.lookup(hostname, options, callback);
@@ -128,7 +132,11 @@ export class SandboxHostLookup {
     );
   };
 
-  /** Addresses of the family asked for, or undefined for dns.lookup to answer. */
+  /**
+   * Addresses of the family asked for, or undefined for dns.lookup to answer.
+   * Rejects as soon as either query fails with anything but "no records", so
+   * dns.lookup takes over without waiting for the other query.
+   */
   private async resolve(hostname: string, family: 0 | 4 | 6): Promise<LookupAddress[] | undefined> {
     this.resolver ??= new this.dns.Resolver(RESOLVER_OPTIONS);
     const resolver = this.resolver;
@@ -136,8 +144,6 @@ export class SandboxHostLookup {
       family === 6 ? [] : query(resolver.resolve4.bind(resolver), hostname),
       family === 4 ? [] : query(resolver.resolve6.bind(resolver), hostname),
     ]);
-    // Any failure other than "no records" leaves the answer to dns.lookup.
-    if (v4 === undefined || v6 === undefined) return undefined;
     const addresses: LookupAddress[] = [
       ...v4.map((address) => ({ address, family: 4 as const })),
       ...v6.map((address) => ({ address, family: 6 as const })),
@@ -146,12 +152,13 @@ export class SandboxHostLookup {
   }
 }
 
-/** Addresses of one family, [] when there are none, or undefined on any other failure. */
-function query(resolve: ResolveFunction, hostname: string): Promise<string[] | undefined> {
-  return new Promise((done) => {
+/** Addresses of one family, [] when there are none; rejects on any other failure. */
+function query(resolve: ResolveFunction, hostname: string): Promise<string[]> {
+  return new Promise((done, fail) => {
     resolve(hostname, (error, addresses) => {
       if (error === null) done(addresses);
-      else done(NO_RECORDS.has(error.code ?? "") ? [] : undefined);
+      else if (NO_RECORDS.has(error.code ?? "")) done([]);
+      else fail(error);
     });
   });
 }

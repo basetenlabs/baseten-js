@@ -3,8 +3,11 @@ import { type LookupAddress, type NodeDns, SandboxHostLookup } from "../src/look
 
 type Answer = string[] | string;
 
+const HANG = "HANG";
+
 // A node:dns stand-in: answers per family come from the given tables, an
-// error code string fails the query, and dns.lookup always answers 10.0.0.1.
+// error code string fails the query, HANG never answers, and dns.lookup
+// always answers 10.0.0.1.
 function fakeDns(v4: Record<string, Answer>, v6: Record<string, Answer> = {}) {
   const queries: string[] = [];
   const answer =
@@ -15,6 +18,7 @@ function fakeDns(v4: Record<string, Answer>, v6: Record<string, Answer> = {}) {
     ) => {
       queries.push(`${family} ${hostname}`);
       const result = table[hostname] ?? "ENODATA";
+      if (result === HANG) return;
       if (typeof result === "string") {
         callback(Object.assign(new Error(result), { code: result }), []);
       } else {
@@ -72,12 +76,23 @@ describe("SandboxHostLookup", () => {
     expect(fake.lookup).not.toHaveBeenCalled();
   });
 
-  it("returns the first address without all", async () => {
+  it("leaves a single address of any family to dns.lookup", async () => {
     const fake = fakeDns({ [SBX]: ["1.1.1.1"] }, { [SBX]: ["::1"] });
     expect(await lookupWith(sandboxLookup(fake), SBX, {})).toEqual({
+      address: "10.0.0.1",
+      family: 4,
+    });
+    expect(fake.queries).toEqual([]);
+    expect(fake.lookup).toHaveBeenCalledOnce();
+  });
+
+  it("returns an IPv4 address alone for family 4 without all", async () => {
+    const fake = fakeDns({ [SBX]: ["1.1.1.1"] }, { [SBX]: ["::1"] });
+    expect(await lookupWith(sandboxLookup(fake), SBX, { family: 4 })).toEqual({
       address: "1.1.1.1",
       family: 4,
     });
+    expect(fake.lookup).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -133,6 +148,12 @@ describe("SandboxHostLookup", () => {
       expect(fake.lookup.mock.calls[0]![1]).toEqual(options);
     },
   );
+
+  it("falls back at once when one query fails while the other has no reply yet", async () => {
+    const fake = fakeDns({ [SBX]: "ESERVFAIL" }, { [SBX]: HANG });
+    expect(await lookupAll(sandboxLookup(fake), SBX)).toEqual([{ address: "10.0.0.1", family: 4 }]);
+    expect(fake.lookup).toHaveBeenCalledOnce();
+  });
 
   it("uses an IPv6-only answer", async () => {
     const fake = fakeDns({}, { [SBX]: ["::1"] });

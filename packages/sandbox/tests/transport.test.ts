@@ -50,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setRequireForTests(undefined);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   globals[UNDICI_GLOBAL_DISPATCHER_1] = before1;
