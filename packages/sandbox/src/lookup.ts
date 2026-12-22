@@ -55,7 +55,7 @@ interface LookupOptions {
 }
 
 /** The signature of dns.lookup that net and tls call as their `lookup` option. */
-export type LookupFunction = (
+type LookupFunction = (
   hostname: string,
   options: LookupOptions,
   callback: (
@@ -118,18 +118,20 @@ export class SandboxHostLookup {
       this.dns.lookup(hostname, options, callback);
       return;
     }
-    this.resolve(hostname, family).then(
-      (addresses) => {
-        if (addresses === undefined) {
-          this.dns.lookup(hostname, options, callback);
-        } else if (options.all === true) {
-          callback(null, addresses);
-        } else {
-          callback(null, addresses[0]!.address, addresses[0]!.family);
-        }
-      },
-      () => this.dns.lookup(hostname, options, callback),
-    );
+    this.resolve(hostname, family)
+      .then(
+        (addresses) => {
+          if (addresses === undefined) {
+            this.dns.lookup(hostname, options, callback);
+          } else if (options.all === true) {
+            callback(null, addresses);
+          } else {
+            callback(null, addresses[0]!.address, addresses[0]!.family);
+          }
+        },
+        () => this.dns.lookup(hostname, options, callback),
+      )
+      .catch(rethrow);
   };
 
   /**
@@ -160,6 +162,16 @@ function query(resolve: ResolveFunction, hostname: string): Promise<string[]> {
       else if (NO_RECORDS.has(error.code ?? "")) done([]);
       else fail(error);
     });
+  });
+}
+
+// Anything the callback or dns.lookup throws above would otherwise end up as
+// an unhandled rejection of a promise nobody holds. Thrown again outside the
+// promise, it is an uncaught exception, as when dns.lookup's own callback
+// throws.
+function rethrow(error: unknown): void {
+  process.nextTick(() => {
+    throw error;
   });
 }
 

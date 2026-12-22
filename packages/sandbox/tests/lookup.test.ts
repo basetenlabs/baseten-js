@@ -155,6 +155,31 @@ describe("SandboxHostLookup", () => {
     expect(fake.lookup).toHaveBeenCalledOnce();
   });
 
+  it("throws what the callback throws outside the promise", async () => {
+    const fake = fakeDns({ [SBX]: ["1.1.1.1"] });
+    const ticks: Array<() => void> = [];
+    const nextTick = vi.spyOn(process, "nextTick").mockImplementation(((fn: () => void) => {
+      ticks.push(fn);
+    }) as typeof process.nextTick);
+    try {
+      sandboxLookup(fake).lookup(SBX, { all: true }, () => {
+        throw new Error("from the callback");
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      nextTick.mockRestore();
+    }
+    const errors = ticks.flatMap((tick) => {
+      try {
+        tick();
+        return [];
+      } catch (error) {
+        return [error];
+      }
+    });
+    expect(errors).toEqual([new Error("from the callback")]);
+  });
+
   it("uses an IPv6-only answer", async () => {
     const fake = fakeDns({}, { [SBX]: ["::1"] });
     expect(await lookupAll(sandboxLookup(fake), SBX)).toEqual([{ address: "::1", family: 6 }]);
