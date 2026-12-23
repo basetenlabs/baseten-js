@@ -172,6 +172,10 @@ export interface ModelConfig {
     | {
         [k: string]: string | null;
       };
+  /**
+   * Names of the secrets your running model can read. Mutually exclusive with 'secrets'. Requires server-side support for your organization.
+   */
+  runtime_secrets?: string[] | null;
   resources?: Resources;
   runtime?: Runtime;
   build?: Build;
@@ -510,9 +514,9 @@ export interface DockerServer {
    */
   server_port: number;
   /**
-   * The endpoint for inference requests. This is mapped to Baseten's /predict route.
+   * The endpoint for inference requests, mapped to Baseten's /predict route. Required when no_build is not true.
    */
-  predict_endpoint: string;
+  predict_endpoint?: string | null;
   /**
    * The endpoint for readiness probes. Determines when the container can accept traffic.
    */

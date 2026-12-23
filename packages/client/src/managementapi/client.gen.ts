@@ -198,7 +198,6 @@ import type {
   GetTeamsModelsParams,
   GetTeamsParams,
   GetTeamsUsersParams,
-  GetTelemetryExportConfigParams,
   GetTrainingGpuCapacityResponse,
   GetTrainingJobCheckpointFilesResponse,
   GetTrainingJobCheckpointsResponse,
@@ -294,7 +293,6 @@ import type {
   PatchLoopsUserConfigResponse,
   PatchTeamTrainingGpuCapacityRequest,
   PatchTeamTrainingGpuCapacityResponse,
-  PatchTelemetryExportConfigRequest,
   PatchVolumeRequest,
   PatchVolumeResponse,
   PredefinedIdentityProviders,
@@ -350,6 +348,8 @@ import type {
   TeamUsers,
   Teams,
   TelemetryExportConfig,
+  TelemetryExportConfigTombstone,
+  TelemetryExportConfigs,
   TerminateReplicaResponse,
   Token,
   TokenExchangeRequest,
@@ -396,6 +396,7 @@ import type {
   UpdateServiceAccountRequest,
   UpdateTeamRequest,
   UpdateTeamUserRequest,
+  UpdateTelemetryExportConfigRequest,
   UpdateTrainingJobRequest,
   UpdateTrainingJobResponse,
   UpsertSecretRequest,
@@ -982,6 +983,20 @@ export class ApiClient {
       method: "DELETE",
       pathFmt: "/v1/teams/{}/users/{}",
       pathArgs: [params.team_id, params.user_id],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Deletes a telemetry export configuration */
+  async deleteTelemetryExportConfigs(params: {
+    id: string;
+  }): Promise<TelemetryExportConfigTombstone> {
+    return this._doJson<TelemetryExportConfigTombstone>({
+      method: "DELETE",
+      pathFmt: "/v1/telemetry_export_configs/{}",
+      pathArgs: [params.id],
       query: null,
       body: null,
       errorCodes: null,
@@ -2726,15 +2741,25 @@ export class ApiClient {
     });
   }
 
-  /** Gets the telemetry export configuration */
-  async getTelemetryExportConfig(params?: {
-    params?: GetTelemetryExportConfigParams;
-  }): Promise<TelemetryExportConfig> {
+  /** Lists telemetry export configurations */
+  async getTelemetryExportConfigs(): Promise<TelemetryExportConfigs> {
+    return this._doJson<TelemetryExportConfigs>({
+      method: "GET",
+      pathFmt: "/v1/telemetry_export_configs",
+      pathArgs: [],
+      query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Gets a telemetry export configuration by ID */
+  async getTelemetryExportConfigsId(params: { id: string }): Promise<TelemetryExportConfig> {
     return this._doJson<TelemetryExportConfig>({
       method: "GET",
-      pathFmt: "/v1/telemetry_export_config",
-      pathArgs: [],
-      query: params?.params ?? null,
+      pathFmt: "/v1/telemetry_export_configs/{}",
+      pathArgs: [params.id],
+      query: null,
       body: null,
       errorCodes: null,
     });
@@ -3616,13 +3641,13 @@ export class ApiClient {
   }
 
   /** Partially updates a telemetry export configuration */
-  async patchTelemetryExportConfig(params: {
+  async patchTelemetryExportConfigs(params: {
     id: string;
-    request: PatchTelemetryExportConfigRequest;
+    request: UpdateTelemetryExportConfigRequest;
   }): Promise<TelemetryExportConfig> {
     return this._doJson<TelemetryExportConfig>({
       method: "PATCH",
-      pathFmt: "/v1/telemetry_export_config/{}",
+      pathFmt: "/v1/telemetry_export_configs/{}",
       pathArgs: [params.id],
       query: null,
       body: params.request,
@@ -4759,12 +4784,12 @@ export class ApiClient {
   }
 
   /** Creates a telemetry export configuration */
-  async postTelemetryExportConfig(params: {
+  async postTelemetryExportConfigs(params: {
     request: CreateTelemetryExportConfigRequest;
   }): Promise<TelemetryExportConfig> {
     return this._doJson<TelemetryExportConfig>({
       method: "POST",
-      pathFmt: "/v1/telemetry_export_config",
+      pathFmt: "/v1/telemetry_export_configs",
       pathArgs: [],
       query: null,
       body: params.request,

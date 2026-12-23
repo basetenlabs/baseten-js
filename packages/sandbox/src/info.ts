@@ -3,7 +3,9 @@ import type {
   SandboxEnv as ApiSandboxEnv,
   SandboxExpirationPolicy as ApiSandboxExpirationPolicy,
   SandboxFilesystem as ApiSandboxFilesystem,
+  SandboxFirewallConfig as ApiSandboxFirewallConfig,
   SandboxLifecycle as ApiSandboxLifecycle,
+  SandboxNetwork as ApiSandboxNetwork,
   SandboxPort as ApiSandboxPort,
   SandboxVolumeAttachment as ApiSandboxVolumeAttachment,
 } from "@basetenlabs/client/managementapi";
@@ -120,6 +122,99 @@ export interface SandboxVolumeMount {
   readOnly?: boolean;
 }
 
+/**
+ * Network configuration of a sandbox, fixed at creation. Setting any of it
+ * requires the sandbox network feature for the team; without it, creation
+ * fails with a `SandboxApiError` with status 403.
+ */
+export interface SandboxNetwork {
+  /**
+   * Restricts outbound traffic to the platform proxy. Enforced on the host,
+   * so processes that ignore the proxy settings cannot bypass it.
+   */
+  firewall?: SandboxNetworkFirewall;
+
+  /** Routes the sandbox's HTTP traffic through the platform proxy. */
+  proxy?: SandboxNetworkProxy;
+}
+
+/** Firewall applied to a sandbox's outbound traffic. */
+export interface SandboxNetworkFirewall {
+  /**
+   * Rulesets to apply. `default` applies no restriction; `proxy` allows
+   * outbound traffic only to the platform proxy and requires
+   * {@link SandboxNetwork.proxy}.
+   */
+  rulesets?: SandboxNetworkFirewallRuleset[];
+}
+
+/**
+ * A firewall ruleset. Other values may be added, so do not treat this list as
+ * exhaustive.
+ */
+export type SandboxNetworkFirewallRuleset = "default" | "proxy" | (string & {});
+
+/**
+ * Platform proxy settings. Domains may use wildcards such as
+ * `*.example.com`.
+ *
+ * The domain filters apply only to traffic that goes through the proxy, which
+ * a process can avoid by ignoring the proxy environment variables. To enforce
+ * them on every process, also set the `proxy` ruleset in
+ * {@link SandboxNetwork.firewall}.
+ *
+ * On creation, an unset field and an empty one mean the same. In
+ * {@link SandboxInfo}, every field is set, and is empty when there is nothing
+ * configured.
+ */
+export interface SandboxNetworkProxy {
+  /**
+   * When not empty, only these domains are reachable through the proxy. Cannot
+   * be combined with `forbiddenDomains`.
+   */
+  allowedDomains?: string[];
+
+  /**
+   * Domains not reachable through the proxy. Cannot be combined with
+   * `allowedDomains`.
+   */
+  forbiddenDomains?: string[];
+
+  /**
+   * Domains reached directly rather than through the proxy. Localhost, private
+   * ranges, `.local` and `.internal` always bypass it. Do not combine with the
+   * `proxy` firewall ruleset, which blocks direct connections to these domains.
+   */
+  bypass?: string[];
+
+  /** Headers and body fields to inject into requests, by destination. */
+  routing?: SandboxNetworkProxyRoutingRule[];
+}
+
+/**
+ * Headers and body fields the proxy injects into requests to some destinations.
+ *
+ * On creation, an unset field and an empty one mean the same. In
+ * {@link SandboxInfo}, every field but `secrets` is set, and is empty when
+ * there is nothing configured.
+ */
+export interface SandboxNetworkProxyRoutingRule {
+  /** Domains the rule applies to. `["*"]` applies it to every destination. */
+  destinations?: string[];
+
+  /** Headers to inject. Values may reference a secret as `{{SECRET:name}}`. */
+  headers?: Record<string, string>;
+
+  /** Body fields to inject. Values may reference a secret as `{{SECRET:name}}`. */
+  body?: Record<string, string>;
+
+  /**
+   * Secret values by name, for `headers` and `body` to reference. Write-only:
+   * never returned, so always unset in {@link SandboxInfo}.
+   */
+  secrets?: Record<string, string>;
+}
+
 /** A sandbox as last reported by the control plane. */
 export interface SandboxInfo {
   /** Unique name of the sandbox, assigned by the server when not given at creation. */
@@ -158,6 +253,9 @@ export interface SandboxInfo {
   /** Persistent volumes mounted in the sandbox. */
   volumes: SandboxVolumeMount[];
 
+  /** Network configuration, without the routing rules' secrets. */
+  network?: SandboxNetwork;
+
   createdAt: Date;
   updatedAt?: Date;
   createdBy?: string;
@@ -193,6 +291,7 @@ export function sandboxInfoFromApi(sandbox: ApiSandbox): SandboxInfo {
       mountPath: volume.mount_path,
       readOnly: volume.read_only,
     })),
+    network: sandbox.network === undefined ? undefined : sandboxNetworkFromApi(sandbox.network),
     createdAt: new Date(sandbox.created_at),
     updatedAt: optionalDate(sandbox.updated_at),
     createdBy: sandbox.created_by,
@@ -240,6 +339,52 @@ export function sandboxVolumesToApi(volumes: SandboxVolumeMount[]): ApiSandboxVo
     mount_path: volume.mountPath,
     read_only: volume.readOnly,
   }));
+}
+
+/** Converts a network configuration to the control plane's form. */
+export function sandboxNetworkToApi(network: SandboxNetwork): ApiSandboxNetwork {
+  const { firewall, proxy } = network;
+  return {
+    // The generated type lists only the known rulesets; others pass through.
+    firewall:
+      firewall === undefined
+        ? undefined
+        : { rulesets: firewall.rulesets as ApiSandboxFirewallConfig["rulesets"] },
+    proxy:
+      proxy === undefined
+        ? undefined
+        : {
+            allowed_domains: proxy.allowedDomains,
+            forbidden_domains: proxy.forbiddenDomains,
+            bypass: proxy.bypass,
+            routing: proxy.routing?.map(({ destinations, headers, body, secrets }) => ({
+              destinations,
+              headers,
+              body,
+              secrets,
+            })),
+          },
+  };
+}
+
+function sandboxNetworkFromApi(network: ApiSandboxNetwork): SandboxNetwork {
+  const { firewall, proxy } = network;
+  return {
+    firewall: firewall === undefined ? undefined : { rulesets: firewall.rulesets },
+    proxy:
+      proxy === undefined
+        ? undefined
+        : {
+            allowedDomains: proxy.allowed_domains ?? [],
+            forbiddenDomains: proxy.forbidden_domains ?? [],
+            bypass: proxy.bypass ?? [],
+            routing: (proxy.routing ?? []).map(({ destinations, headers, body }) => ({
+              destinations: destinations ?? [],
+              headers: headers ?? {},
+              body: body ?? {},
+            })),
+          },
+  };
 }
 
 function expirationPolicyToApi(policy: SandboxExpirationPolicy): ApiSandboxExpirationPolicy {

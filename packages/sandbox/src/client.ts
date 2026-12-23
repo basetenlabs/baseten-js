@@ -9,6 +9,8 @@ import {
   type SandboxFileSystemOptions,
   type SandboxInfo,
   type SandboxLifecycle,
+  type SandboxNetwork,
+  sandboxNetworkToApi,
   type SandboxPort,
   sandboxEnvsToApi,
   sandboxFileSystemToApi,
@@ -160,6 +162,9 @@ export interface SandboxCreateRequest {
    * after creation.
    */
   volumes?: SandboxVolumeMount[];
+
+  /** Firewall and egress proxy, which cannot be changed after creation. */
+  network?: SandboxNetwork;
 
   callOptions?: CallOptions;
 }
@@ -339,6 +344,7 @@ export class SandboxClient {
               ? undefined
               : sandboxFileSystemToApi(request.filesystem),
           volumes: request.volumes === undefined ? undefined : sandboxVolumesToApi(request.volumes),
+          network: request.network === undefined ? undefined : sandboxNetworkToApi(request.network),
         },
       }),
     );
