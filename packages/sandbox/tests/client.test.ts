@@ -126,6 +126,21 @@ describe("SandboxClient", () => {
       ports: [{ target: 3000, name: "http", protocol: "HTTP" }, { target: 9000 }],
       filesystem: { maxMemoryUsage: "80%" },
       volumes: [{ name: "data", mountPath: "/data", readOnly: true }],
+      network: {
+        firewall: { rulesets: ["proxy"] },
+        proxy: {
+          allowedDomains: ["api.openai.com", "*.pythonhosted.org"],
+          bypass: ["registry.npmjs.org"],
+          routing: [
+            {
+              destinations: ["api.openai.com"],
+              headers: { Authorization: "Bearer {{SECRET:openai-key}}" },
+              body: { user: "sb-1" },
+              secrets: { "openai-key": "sk-test" },
+            },
+          ],
+        },
+      },
     });
     expect(server.requests[0]!.body).toEqual({
       name: "sb-1",
@@ -151,6 +166,54 @@ describe("SandboxClient", () => {
       ports: [{ target: 3000, name: "http", protocol: "HTTP" }, { target: 9000 }],
       filesystem: { max_memory_usage: "80%" },
       volumes: [{ name: "data", mount_path: "/data", read_only: true }],
+      network: {
+        firewall: { rulesets: ["proxy"] },
+        proxy: {
+          allowed_domains: ["api.openai.com", "*.pythonhosted.org"],
+          bypass: ["registry.npmjs.org"],
+          routing: [
+            {
+              destinations: ["api.openai.com"],
+              headers: { Authorization: "Bearer {{SECRET:openai-key}}" },
+              body: { user: "sb-1" },
+              secrets: { "openai-key": "sk-test" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("creates with a denylist proxy", async () => {
+    const server = fakeServer(() => apiSandbox("sb-1"));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    await client.create({ network: { proxy: { forbiddenDomains: ["*.example.com"] } } });
+    expect(server.requests[0]!.body).toEqual({
+      network: { proxy: { forbidden_domains: ["*.example.com"] } },
+    });
+  });
+
+  it("fails a network create for a team without the feature", async () => {
+    const server = fakeServer(() =>
+      Response.json(
+        {
+          code: "FORBIDDEN",
+          message:
+            "Sandbox network settings are not enabled for this team. Remove the network field to create the sandbox.",
+          details: { error_code: "FEATURE_NOT_ENABLED", feature: "baseten-sandbox-network" },
+        },
+        { status: 403 },
+      ),
+    );
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const err = await client
+      .create({ network: { firewall: { rulesets: ["proxy"] } } })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SandboxApiError);
+    expect(err).toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+      details: { error_code: "FEATURE_NOT_ENABLED" },
     });
   });
 
@@ -209,6 +272,20 @@ describe("SandboxClient", () => {
         ports: [{ target: 3000, name: "http", protocol: "HTTP" }, { target: 9000 }],
         filesystem: { max_memory_usage: 2048 },
         volumes: [{ name: "data", mount_path: "/data", read_only: false }],
+        // As the server returns it: secrets are write-only and never sent back.
+        network: {
+          firewall: { rulesets: ["proxy"] },
+          proxy: {
+            allowed_domains: ["api.openai.com"],
+            bypass: ["registry.npmjs.org"],
+            routing: [
+              {
+                destinations: ["api.openai.com"],
+                headers: { Authorization: "Bearer {{SECRET:openai-key}}" },
+              },
+            ],
+          },
+        },
         updated_at: "2026-09-16T21:31:13Z",
         created_by: "creator",
         updated_by: "updater",
@@ -245,6 +322,21 @@ describe("SandboxClient", () => {
       ],
       filesystem: { maxMemoryUsage: 2048 },
       volumes: [{ name: "data", mountPath: "/data", readOnly: false }],
+      network: {
+        firewall: { rulesets: ["proxy"] },
+        proxy: {
+          allowedDomains: ["api.openai.com"],
+          forbiddenDomains: undefined,
+          bypass: ["registry.npmjs.org"],
+          routing: [
+            {
+              destinations: ["api.openai.com"],
+              headers: { Authorization: "Bearer {{SECRET:openai-key}}" },
+              body: undefined,
+            },
+          ],
+        },
+      },
       createdAt: new Date("2026-09-16T21:26:58Z"),
       updatedAt: new Date("2026-09-16T21:31:13Z"),
       createdBy: "creator",
@@ -267,6 +359,7 @@ describe("SandboxClient", () => {
     expect(info.ports).toEqual([]);
     expect(info.filesystem).toBeUndefined();
     expect(info.volumes).toEqual([]);
+    expect(info.network).toBeUndefined();
     expect(info.expiresInMs).toBeUndefined();
   });
 
