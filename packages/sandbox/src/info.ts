@@ -157,17 +157,33 @@ export type SandboxNetworkFirewallRuleset = "default" | "proxy" | (string & {});
 /**
  * Platform proxy settings. Domains may use wildcards such as
  * `*.example.com`.
+ *
+ * The domain filters apply only to traffic that goes through the proxy, which
+ * a process can avoid by ignoring the proxy environment variables. To enforce
+ * them on every process, also set the `proxy` ruleset in
+ * {@link SandboxNetwork.firewall}.
+ *
+ * On creation, an unset field and an empty one mean the same. In
+ * {@link SandboxInfo}, every field is set, and is empty when there is nothing
+ * configured.
  */
 export interface SandboxNetworkProxy {
-  /** Only these domains are reachable. Cannot be combined with `forbiddenDomains`. */
+  /**
+   * When not empty, only these domains are reachable through the proxy. Cannot
+   * be combined with `forbiddenDomains`.
+   */
   allowedDomains?: string[];
 
-  /** Every domain but these is reachable. Cannot be combined with `allowedDomains`. */
+  /**
+   * Domains not reachable through the proxy. Cannot be combined with
+   * `allowedDomains`.
+   */
   forbiddenDomains?: string[];
 
   /**
    * Domains reached directly rather than through the proxy. Localhost, private
-   * ranges, `.local` and `.internal` always bypass it.
+   * ranges, `.local` and `.internal` always bypass it. Do not combine with the
+   * `proxy` firewall ruleset, which blocks direct connections to these domains.
    */
   bypass?: string[];
 
@@ -175,7 +191,13 @@ export interface SandboxNetworkProxy {
   routing?: SandboxNetworkProxyRoutingRule[];
 }
 
-/** Headers and body fields the proxy injects into requests to some destinations. */
+/**
+ * Headers and body fields the proxy injects into requests to some destinations.
+ *
+ * On creation, an unset field and an empty one mean the same. In
+ * {@link SandboxInfo}, every field but `secrets` is set, and is empty when
+ * there is nothing configured.
+ */
 export interface SandboxNetworkProxyRoutingRule {
   /** Domains the rule applies to. `["*"]` applies it to every destination. */
   destinations?: string[];
@@ -353,13 +375,13 @@ function sandboxNetworkFromApi(network: ApiSandboxNetwork): SandboxNetwork {
       proxy === undefined
         ? undefined
         : {
-            allowedDomains: proxy.allowed_domains,
-            forbiddenDomains: proxy.forbidden_domains,
-            bypass: proxy.bypass,
-            routing: proxy.routing?.map(({ destinations, headers, body }) => ({
-              destinations,
-              headers,
-              body,
+            allowedDomains: proxy.allowed_domains ?? [],
+            forbiddenDomains: proxy.forbidden_domains ?? [],
+            bypass: proxy.bypass ?? [],
+            routing: (proxy.routing ?? []).map(({ destinations, headers, body }) => ({
+              destinations: destinations ?? [],
+              headers: headers ?? {},
+              body: body ?? {},
             })),
           },
   };

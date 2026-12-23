@@ -326,13 +326,13 @@ describe("SandboxClient", () => {
         firewall: { rulesets: ["proxy"] },
         proxy: {
           allowedDomains: ["api.openai.com"],
-          forbiddenDomains: undefined,
+          forbiddenDomains: [],
           bypass: ["registry.npmjs.org"],
           routing: [
             {
               destinations: ["api.openai.com"],
               headers: { Authorization: "Bearer {{SECRET:openai-key}}" },
-              body: undefined,
+              body: {},
             },
           ],
         },
@@ -343,6 +343,18 @@ describe("SandboxClient", () => {
       updatedBy: "updater",
       lastUsedAt: undefined,
       expiresInMs: 86_400_000,
+    });
+  });
+
+  it("reads an unset proxy setting as empty", async () => {
+    const server = fakeServer(() => apiSandbox("sb-1", { network: { proxy: { routing: [{}] } } }));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const info = await client.getInfo({ name: "sb-1" });
+    expect(info.network?.proxy).toStrictEqual({
+      allowedDomains: [],
+      forbiddenDomains: [],
+      bypass: [],
+      routing: [{ destinations: [], headers: {}, body: {} }],
     });
   });
 
