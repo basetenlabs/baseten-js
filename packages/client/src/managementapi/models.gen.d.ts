@@ -347,35 +347,27 @@ export type components = {
       | "MODEL_DEPLOYMENT"
       | "TRAINING_JOB"
       | "CHAINLET";
-    /** TelemetryExportConfigV1 */
+    /**
+     * TelemetryExportConfigV1
+     * @description An organization’s telemetry export destination.
+     */
     TelemetryExportConfig: {
       /**
        * Id
        * @description Unique identifier of the export configuration
        */
       id: string;
-      /**
-       * Export Type
-       * @description Kind of telemetry the configuration exports
-       * @enum {string}
-       */
-      export_type: "logs" | "metrics" | "genai_traces";
+      /** @description Kind of telemetry the configuration exports */
+      export_type: components["schemas"]["TelemetryExportType"];
       /**
        * Endpoint
        * @description OTLP endpoint
        */
       endpoint: string;
-      /**
-       * Protocol
-       * @description OTLP protocol (otlp_http supported)
-       */
-      protocol: string;
-      /**
-       * Metrics Temporality
-       * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types.
-       * @default null
-       */
-      metrics_temporality: ("cumulative" | "delta") | null;
+      /** @description OTLP protocol */
+      protocol: components["schemas"]["TelemetryExportProtocol"];
+      /** @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog). Null for other export types. */
+      metrics_temporality: components["schemas"]["TelemetryExportMetricsTemporality"] | null;
       /**
        * Auth Header Name
        * @description Authentication header name
@@ -383,8 +375,7 @@ export type components = {
       auth_header_name: string;
       /**
        * Additional Headers
-       * @description Up to 3 additional HTTP headers sent with each export request
-       * @default null
+       * @description Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration. Without edit permission, you receive null. With edit permission, you receive an empty object if no headers are configured.
        */
       additional_headers: {
         [key: string]: string;
@@ -395,38 +386,67 @@ export type components = {
        */
       enabled: boolean;
       /**
+       * Sample Percentage
+       * @description Percentage of requests traced for TRACES exports, from 1 to 100. Null for other export types.
+       */
+      sample_percentage: number | null;
+      /**
        * Created At
        * Format: date-time
        * @description Time the configuration was created in ISO 8601 format
        */
       created_at: string;
     };
-    /** CreateTelemetryExportConfigRequestV1 */
-    CreateTelemetryExportConfigRequest: {
+    /**
+     * TelemetryExportMetricsTemporalityV1
+     * @description Whether counters and histograms report running totals or changes since the previous data point.
+     *
+     *     Applies only to METRICS exports.
+     * @enum {string}
+     */
+    TelemetryExportMetricsTemporality: "CUMULATIVE" | "DELTA";
+    /**
+     * TelemetryExportProtocolV1
+     * @description Protocol used to send telemetry to the export endpoint.
+     *
+     *     Only OTLP_HTTP is currently supported.
+     * @enum {string}
+     */
+    TelemetryExportProtocol: "OTLP_HTTP";
+    /**
+     * TelemetryExportTypeV1
+     * @description Kind of telemetry to export (Logs, Metrics, Traces, or GenAI Traces).
+     * @enum {string}
+     */
+    TelemetryExportType: "LOGS" | "METRICS" | "GENAI_TRACES" | "TRACES";
+    /**
+     * TelemetryExportConfigsV1
+     * @description Telemetry export configurations available to the organization.
+     */
+    TelemetryExportConfigs: {
       /**
-       * Export Type
-       * @description Kind of telemetry to export. An organization has at most one configuration per kind.
-       * @enum {string}
+       * Configs
+       * @description Telemetry export configurations
        */
-      export_type?: "logs" | "metrics" | "genai_traces";
+      configs: components["schemas"]["TelemetryExportConfig"][];
+    };
+    /**
+     * CreateTelemetryExportConfigRequestV1
+     * @description Settings for a new telemetry export.
+     */
+    CreateTelemetryExportConfigRequest: {
+      /** @description Kind of telemetry to export. An organization has at most one configuration per kind. */
+      export_type: components["schemas"]["TelemetryExportType"];
       /**
        * Endpoint
        * @description OTLP endpoint
        * @example https://otel.example.com:4318
        */
       endpoint: string;
-      /**
-       * Protocol
-       * @description OTLP protocol (otlp_http supported)
-       * @constant
-       */
-      protocol?: "otlp_http";
-      /**
-       * Metrics Temporality
-       * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)
-       * @enum {string}
-       */
-      metrics_temporality?: "cumulative" | "delta";
+      /** @description OTLP protocol */
+      protocol?: components["schemas"]["TelemetryExportProtocol"];
+      /** @description Applies only to METRICS exports. Defaults to CUMULATIVE if omitted or null. Datadog requires DELTA. */
+      metrics_temporality?: components["schemas"]["TelemetryExportMetricsTemporality"] | null;
       /**
        * Auth Header Name
        * @description Authentication header name
@@ -435,20 +455,23 @@ export type components = {
       auth_header_name: string;
       /**
        * Auth Header Value
+       * Format: password
        * @description Authentication header value
        * @example my-api-key-123
        */
       auth_header_value: string;
       /**
        * Additional Headers
-       * @description Up to 3 additional HTTP headers sent with each export request
+       * @description Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration.
+       * @example {}
        */
       additional_headers?: {
         [key: string]: string;
-      } | null;
+      };
       /**
        * Enabled
        * @description Whether exporting is enabled
+       * @example true
        */
       enabled: boolean;
       /**
@@ -456,9 +479,28 @@ export type components = {
        * @description For a metrics export: also enroll the organization's existing deployments. A one-time action that is not stored. New deployments are enrolled automatically.
        */
       enroll_existing_deployments?: boolean;
+      /**
+       * Sample Percentage
+       * @description Percentage of requests traced, from 1 to 100. Applies only to TRACES exports. Defaults to 100.
+       */
+      sample_percentage?: number | null;
     };
-    /** PatchTelemetryExportConfigRequestV1 */
-    PatchTelemetryExportConfigRequest: {
+    /**
+     * TelemetryExportConfigTombstoneV1
+     * @description A deleted telemetry export configuration.
+     */
+    TelemetryExportConfigTombstone: {
+      /**
+       * Id
+       * @description Unique identifier of the deleted export configuration
+       */
+      id: string;
+    };
+    /**
+     * UpdateTelemetryExportConfigRequestV1
+     * @description Changes to an existing telemetry export. Omit fields to leave them unchanged. Do not send null.
+     */
+    UpdateTelemetryExportConfigRequest: {
       /**
        * Endpoint
        * @description OTLP endpoint
@@ -466,15 +508,15 @@ export type components = {
        */
       endpoint?: string | null;
       /**
-       * Protocol
-       * @description OTLP protocol (otlp_http supported)
+       * @description OTLP protocol
+       * @example OTLP_HTTP
        */
-      protocol?: "otlp_http" | null;
+      protocol?: components["schemas"]["TelemetryExportProtocol"] | null;
       /**
-       * Metrics Temporality
        * @description Temporality of counters and histograms for a metrics export: cumulative totals, or deltas since the previous point (required by Datadog)
+       * @example CUMULATIVE
        */
-      metrics_temporality?: ("cumulative" | "delta") | null;
+      metrics_temporality?: components["schemas"]["TelemetryExportMetricsTemporality"] | null;
       /**
        * Auth Header Name
        * @description Authentication header name
@@ -489,7 +531,10 @@ export type components = {
       auth_header_value?: string | null;
       /**
        * Additional Headers
-       * @description Up to 3 additional HTTP headers sent with each export request
+       * @description Up to 3 additional HTTP headers sent with each export request. Do not include secrets. Baseten stores these values in plaintext and returns them to callers who can edit the export configuration. This replaces all additional headers. Send an empty object to clear them.
+       * @example {
+       *       "X-Tenant": "example"
+       *     }
        */
       additional_headers?: {
         [key: string]: string;
@@ -497,8 +542,15 @@ export type components = {
       /**
        * Enabled
        * @description Whether exporting is enabled
+       * @example true
        */
       enabled?: boolean | null;
+      /**
+       * Sample Percentage
+       * @description Percentage of requests traced, from 1 to 100. Applies only to TRACES exports.
+       * @example 25
+       */
+      sample_percentage?: number | null;
     };
     /** PaginationResponseV1 */
     PaginationResponse: {
@@ -2864,6 +2916,8 @@ export type components = {
         | components["schemas"]["AuditLogEventApiKeyDeleted"]
         | components["schemas"]["AuditLogEventApiKeyLifetimeLimitsUpdated"]
         | components["schemas"]["AuditLogEventOrganizationApiKeySettingsUpdated"]
+        | components["schemas"]["AuditLogEventOrganizationIpAllowlistUpdated"]
+        | components["schemas"]["AuditLogEventTeamIpAllowlistUpdated"]
         | components["schemas"]["AuditLogEventGatewayEndpointCreated"]
         | components["schemas"]["AuditLogEventGatewayEndpointUpdated"]
         | components["schemas"]["AuditLogEventGatewayEndpointDeleted"]
@@ -2885,6 +2939,10 @@ export type components = {
         | components["schemas"]["AuditLogEventUserTeamRoleUpdated"]
         | components["schemas"]["AuditLogEventUserRemovedFromTeam"]
         | components["schemas"]["AuditLogEventUserRemoved"]
+        | components["schemas"]["AuditLogEventInvitedUserRoleUpdated"]
+        | components["schemas"]["AuditLogEventInvitedUserTeamRoleUpdated"]
+        | components["schemas"]["AuditLogEventInvitedUserRemovedFromTeam"]
+        | components["schemas"]["AuditLogEventInvitedUserRemoved"]
         | components["schemas"]["AuditLogEventTeamCreated"]
         | components["schemas"]["AuditLogEventTeamUpdated"]
         | components["schemas"]["AuditLogEventTeamDeleted"]
@@ -2929,7 +2987,8 @@ export type components = {
         | components["schemas"]["AuditLogEventCustomRoleDeleted"]
         | components["schemas"]["AuditLogEventRoleAssignmentCreated"]
         | components["schemas"]["AuditLogEventRoleAssignmentDeleted"]
-        | components["schemas"]["AuditLogEventOrganizationAccessSettingsUpdated"];
+        | components["schemas"]["AuditLogEventOrganizationAccessSettingsUpdated"]
+        | components["schemas"]["AuditLogEventOrganizationDefaultRolesUpdated"];
       /**
        * @description Surface that issued the action, if known.
        * @default null
@@ -3526,6 +3585,23 @@ export type components = {
       };
     };
     /**
+     * AuditLogEventDefaultRoleV1
+     * @description A role summary: a role new members start with, or a role an invitation grants. Not
+     *     itself an event payload.
+     */
+    AuditLogEventDefaultRole: {
+      /**
+       * Role Id
+       * @description ID of the role.
+       */
+      role_id: string;
+      /**
+       * Role Name
+       * @description Name of the role.
+       */
+      role_name: string;
+    };
+    /**
      * AuditLogEventDirectoryGroupRoleUpdatedV1
      * @description A directory group's role was updated.
      */
@@ -3997,6 +4073,154 @@ export type components = {
       };
     };
     /**
+     * AuditLogEventInvitedUserRemovedFromTeamV1
+     * @description A pending invitation was removed from a team.
+     */
+    AuditLogEventInvitedUserRemovedFromTeam: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "INVITED_USER_REMOVED_FROM_TEAM";
+      /** Invited User Email */
+      invited_user_email: string;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+      /**
+       * Role Name
+       * @description Membership role name the invitation held in the team, or null if none was set. For a custom team role this is an internal placeholder, and team_roles carries the granted roles.
+       */
+      role_name: string | null;
+      /**
+       * Team Roles
+       * @description Roles the invitation held in the team at removal.
+       */
+      team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+    };
+    /**
+     * AuditLogEventInvitedUserRemovedV1
+     * @description A pending invitation was revoked.
+     */
+    AuditLogEventInvitedUserRemoved: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "INVITED_USER_REMOVED";
+      /** Invited User Email */
+      invited_user_email: string;
+      /**
+       * Role Name
+       * @description Membership role name in the organization. For a custom-role invitation this is an internal placeholder, and org_roles carries the granted roles.
+       */
+      role_name: string;
+      /**
+       * Org Roles
+       * @description Roles the invitation granted in the organization at revocation.
+       */
+      org_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+    };
+    /**
+     * AuditLogEventInvitedUserRoleUpdatedV1
+     * @description A pending invitation's organization role was changed.
+     */
+    AuditLogEventInvitedUserRoleUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "INVITED_USER_ROLE_UPDATED";
+      /** Invited User Email */
+      invited_user_email: string;
+      /**
+       * Previous Role Name
+       * @description Previous membership role name. For a custom role this is an internal placeholder, and previous_org_roles carries the granted roles.
+       */
+      previous_role_name: string;
+      /**
+       * New Role Name
+       * @description New membership role name. For a custom role this is an internal placeholder, and new_org_roles carries the granted roles.
+       */
+      new_role_name: string;
+      /**
+       * Previous Org Roles
+       * @description Roles the invitation granted in the organization before the change.
+       */
+      previous_org_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+      /**
+       * New Org Roles
+       * @description Roles the invitation grants in the organization after the change.
+       */
+      new_org_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+    };
+    /**
+     * AuditLogEventInvitedUserTeamAssignmentV1
+     * @description A team and team role an invitation grants when accepted. Not itself an event
+     *     payload.
+     */
+    AuditLogEventInvitedUserTeamAssignment: {
+      /**
+       * Team Id
+       * @description ID of the team.
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team.
+       */
+      team_name: string;
+      /**
+       * Team Role Name
+       * @description Membership role name in the team, or null if none was set. For a custom team role this is an internal placeholder, and team_roles carries the granted roles.
+       */
+      team_role_name: string | null;
+      /**
+       * Team Roles
+       * @description Roles the invitation grants in the team. Null on rows recorded before roles were recorded.
+       * @default null
+       */
+      team_roles: components["schemas"]["AuditLogEventDefaultRole"][] | null;
+    };
+    /**
+     * AuditLogEventInvitedUserTeamRoleUpdatedV1
+     * @description A pending invitation was added to a team, or its team role was changed.
+     */
+    AuditLogEventInvitedUserTeamRoleUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "INVITED_USER_TEAM_ROLE_UPDATED";
+      /** Invited User Email */
+      invited_user_email: string;
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+      /**
+       * Previous Role Name
+       * @description Previous membership role name in the team. Null when the invitation was newly added to the team. For a custom team role this is an internal placeholder, and previous_team_roles carries the granted roles.
+       */
+      previous_role_name: string | null;
+      /**
+       * New Role Name
+       * @description New membership role name in the team. For a custom team role this is an internal placeholder, and new_team_roles carries the granted roles.
+       */
+      new_role_name: string;
+      /**
+       * Previous Team Roles
+       * @description Roles the invitation granted in the team before the change. Empty when the invitation was newly added to the team.
+       */
+      previous_team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+      /**
+       * New Team Roles
+       * @description Roles the invitation grants in the team after the change.
+       */
+      new_team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+    };
+    /**
      * AuditLogEventLoopsCheckpointTtlUpdatedV1
      * @description A Loops checkpoint's TTL was set or removed.
      */
@@ -4423,6 +4647,61 @@ export type components = {
        * @default null
        */
       previous_max_ttl_seconds: number | null;
+    };
+    /**
+     * AuditLogEventOrganizationDefaultRolesUpdatedV1
+     * @description An administrator changed the roles new members start with.
+     */
+    AuditLogEventOrganizationDefaultRolesUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ORGANIZATION_DEFAULT_ROLES_UPDATED";
+      /**
+       * Organization Id
+       * @description ID of the organization.
+       */
+      organization_id: string;
+      /**
+       * Previous Organization Roles
+       * @description Organization roles new members started with before the change.
+       */
+      previous_organization_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+      /**
+       * New Organization Roles
+       * @description Organization roles new members start with.
+       */
+      new_organization_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+      /**
+       * Previous Team Roles
+       * @description Roles new members started with in the default team before the change.
+       */
+      previous_team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+      /**
+       * New Team Roles
+       * @description Roles new members start with in the default team.
+       */
+      new_team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
+    };
+    /**
+     * AuditLogEventOrganizationIpAllowlistUpdatedV1
+     * @description An administrator changed the organization's inference IP allowlist.
+     */
+    AuditLogEventOrganizationIpAllowlistUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "ORGANIZATION_IP_ALLOWLIST_UPDATED";
+      /** Organization Id */
+      organization_id: string;
+      /** Organization Name */
+      organization_name: string;
+      /** Previous Cidrs */
+      previous_cidrs: string[];
+      /** New Cidrs */
+      new_cidrs: string[];
     };
     /**
      * AuditLogEventPredefinedIdentityProviderConfigV1
@@ -4862,6 +5141,25 @@ export type components = {
       team_name: string;
     };
     /**
+     * AuditLogEventTeamIpAllowlistUpdatedV1
+     * @description An administrator changed a team's inference IP allowlist.
+     */
+    AuditLogEventTeamIpAllowlistUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_IP_ALLOWLIST_UPDATED";
+      /** Team Id */
+      team_id: string;
+      /** Team Name */
+      team_name: string;
+      /** Previous Cidrs */
+      previous_cidrs: string[];
+      /** New Cidrs */
+      new_cidrs: string[];
+    };
+    /**
      * AuditLogEventTeamUpdatedV1
      * @description A team was updated.
      */
@@ -4894,7 +5192,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics" | "genai_traces") | null;
+      export_type: ("logs" | "metrics" | "genai_traces" | "traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4914,7 +5212,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics" | "genai_traces") | null;
+      export_type: ("logs" | "metrics" | "genai_traces" | "traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4931,7 +5229,7 @@ export type components = {
       /** Telemetry Export Configuration Id */
       telemetry_export_configuration_id: string;
       /** Export Type */
-      export_type: ("logs" | "metrics" | "genai_traces") | null;
+      export_type: ("logs" | "metrics" | "genai_traces" | "traces") | null;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -4941,6 +5239,16 @@ export type components = {
       credential_rotated: boolean;
       /** Enabled */
       enabled: boolean | null;
+      /**
+       * Previous Endpoint Origin
+       * @description Scheme, host, and optional port before an endpoint change. Null for older events or when the endpoint did not change.
+       */
+      previous_endpoint_origin: string | null;
+      /**
+       * New Endpoint Origin
+       * @description Scheme, host, and optional port after an endpoint change. Null for older events or when the endpoint did not change.
+       */
+      new_endpoint_origin: string | null;
     };
     /**
      * AuditLogEventTrainingJobCheckpointTtlUpdatedV1
@@ -5279,6 +5587,10 @@ export type components = {
       | "USER_TEAM_ROLE_UPDATED"
       | "USER_REMOVED_FROM_TEAM"
       | "USER_REMOVED"
+      | "INVITED_USER_ROLE_UPDATED"
+      | "INVITED_USER_TEAM_ROLE_UPDATED"
+      | "INVITED_USER_REMOVED_FROM_TEAM"
+      | "INVITED_USER_REMOVED"
       | "TEAM_CREATED"
       | "TEAM_UPDATED"
       | "TEAM_DELETED"
@@ -5319,12 +5631,15 @@ export type components = {
       | "TRUST_RULE_UPDATED"
       | "TRUST_RULE_DELETED"
       | "ORGANIZATION_API_KEY_SETTINGS_UPDATED"
+      | "ORGANIZATION_IP_ALLOWLIST_UPDATED"
+      | "TEAM_IP_ALLOWLIST_UPDATED"
       | "CUSTOM_ROLE_CREATED"
       | "CUSTOM_ROLE_UPDATED"
       | "CUSTOM_ROLE_DELETED"
       | "ROLE_ASSIGNMENT_CREATED"
       | "ROLE_ASSIGNMENT_DELETED"
-      | "ORGANIZATION_ACCESS_SETTINGS_UPDATED";
+      | "ORGANIZATION_ACCESS_SETTINGS_UPDATED"
+      | "ORGANIZATION_DEFAULT_ROLES_UPDATED";
     /**
      * AuditLogEventUserInvitedV1
      * @description A user was invited to the organization.
@@ -5337,8 +5652,23 @@ export type components = {
       event_type: "USER_INVITED";
       /** Invited User Email */
       invited_user_email: string;
-      /** Role Name */
+      /**
+       * Role Name
+       * @description Membership role name in the organization. For a custom-role invitation this is an internal placeholder, and org_roles carries the granted roles.
+       */
       role_name: string;
+      /**
+       * Teams
+       * @description Teams and team roles the invite grants when accepted. Null when the inviting path did not record teams.
+       * @default null
+       */
+      teams: components["schemas"]["AuditLogEventInvitedUserTeamAssignment"][] | null;
+      /**
+       * Org Roles
+       * @description Roles the invitation grants in the organization. Null on rows recorded before roles were recorded, or when the inviting path did not record them.
+       * @default null
+       */
+      org_roles: components["schemas"]["AuditLogEventDefaultRole"][] | null;
     };
     /**
      * AuditLogEventUserJoinedOrganizationV1
@@ -5770,22 +6100,22 @@ export type components = {
       name: string;
       /**
        * Deployments Count
-       * @description Number of deployments of the model
+       * @description Number of deployments of the model that the caller can read
        */
       deployments_count: number;
       /**
        * Production Deployment Id
-       * @description Unique identifier of the production deployment of the model
+       * @description Unique identifier of the production deployment of the model, or null if it has none or the caller can't read it
        */
       production_deployment_id: string | null;
       /**
        * Development Deployment Id
-       * @description Unique identifier of the development deployment of the model
+       * @description Unique identifier of the development deployment of the model, or null if it has none or the caller can't read it
        */
       development_deployment_id: string | null;
       /**
        * Instance Type Name
-       * @description Name of the instance type for the production deployment of the model
+       * @description Instance type of a readable deployment, or an empty string when deployment access is withheld
        */
       instance_type_name: string;
       /**
@@ -7263,6 +7593,12 @@ export type components = {
        * @description When the certificate expires, in ISO 8601 format.
        */
       ssh_cert_expires_at: string;
+      /**
+       * Ssh Host Public Key
+       * @description The ed25519 host public key most recently reported by the replica's pod, in 'ssh-ed25519 <base64>' form. Null when no key has been recorded for that replica yet, and always null for inference deployments. It changes when the pod is recreated. Clients should pin it for the connection and treat null or a mismatch as a failure, not as permission to connect unverified. After pod replacement, the previous key may be returned until the new pod successfully reports its key. On mismatch, request a new certificate and retry with the newly returned key. The replica offers only this ed25519 host key.
+       * @default null
+       */
+      ssh_host_public_key: string | null;
     };
     /** AutoscalingScheduleSettingsV1 */
     AutoscalingScheduleSettings: {
@@ -7417,15 +7753,15 @@ export type components = {
        * @description Unique identifier of the model
        */
       model_id: string;
-      /** @description Current deployment of the environment */
+      /** @description Current deployment of the environment, or null if it has none or the caller can't read the environment's deployments */
       current_deployment: components["schemas"]["Deployment"] | null;
       /**
-       * @description Candidate deployment being promoted to the environment, if a promotion is in progress
+       * @description Candidate deployment being promoted to the environment, if a promotion is in progress. Null if the caller can't read the environment's deployments
        * @default null
        */
       candidate_deployment: components["schemas"]["Deployment"] | null;
       /**
-       * @description Details of the in-progress promotion, if any
+       * @description Details of the in-progress promotion, if any. Null if the caller can't read the environment's deployments
        * @default null
        */
       in_progress_promotion: components["schemas"]["InProgressPromotion"] | null;
@@ -7633,7 +7969,7 @@ export type components = {
       type: "SHADOW";
       /**
        * Targets
-       * @description Where the rule sends traffic. Empty if the target has been deleted.
+       * @description Where the rule sends traffic. Empty if the target was deleted or the caller cannot read the target deployment.
        */
       targets: components["schemas"]["TrafficRoutingTarget"][];
       /**
@@ -8082,7 +8418,7 @@ export type components = {
       name: string;
       /**
        * Deployments Count
-       * @description Number of deployments of the chain
+       * @description Number of chain deployments the caller can read
        */
       deployments_count: number;
       /**
@@ -8393,15 +8729,15 @@ export type components = {
        * @description Environment settings for the chainlets
        */
       chainlet_settings: components["schemas"]["ChainletEnvironmentSettings"][];
-      /** @description Current chain deployment of the environment */
+      /** @description Current chain deployment of the environment, or null if it has none or the caller can't read the environment's deployments */
       current_deployment: components["schemas"]["ChainDeployment"] | null;
       /**
-       * @description Candidate chain deployment being promoted to the environment, if a promotion is in progress
+       * @description Candidate chain deployment being promoted to the environment, if a promotion is in progress. Null if the caller can't read the environment's deployments
        * @default null
        */
       candidate_deployment: components["schemas"]["ChainDeployment"] | null;
       /**
-       * @description Details of the in-progress promotion, if any
+       * @description Details of the in-progress promotion, if any. Null if the caller can't read the environment's deployments
        * @default null
        */
       in_progress_promotion: components["schemas"]["InProgressPromotion"] | null;
@@ -8681,7 +9017,7 @@ export type components = {
        * @default null
        */
       error_message: string | null;
-      /** @description Instance type of the training job. */
+      /** @description Instance type per node. GPU jobs report CPU and host memory limits from the current cloud resource profile when available. Otherwise, the instance catalog provides both values. Limits can differ from historical container limits. */
       instance_type: components["schemas"]["InstanceType"];
       /**
        * Node Count
@@ -9004,6 +9340,20 @@ export type components = {
        * @example spot
        */
       availability_model?: components["schemas"]["AvailabilityModel"];
+      /** @description Network fabric requirements for the training job. RDMA is available only to organizations with it enabled, on supported Alibaba clusters. */
+      fabric?: components["schemas"]["CreateTrainingJobFabric"] | null;
+    };
+    /**
+     * CreateTrainingJobFabricV1
+     * @description Network fabric requirements for a training job.
+     */
+    CreateTrainingJobFabric: {
+      /**
+       * Use Rdma
+       * @description Whether the job needs an RDMA network fabric. Requires a GPU.
+       * @example true
+       */
+      use_rdma?: boolean | null;
     };
     /**
      * CreateTrainingJobImageV1
@@ -9051,6 +9401,8 @@ export type components = {
       environment_variables?: {
         [key: string]: string | components["schemas"]["SecretReference"];
       };
+      /** Runtime Secrets */
+      runtime_secrets?: string[] | null;
       /**
        * Artifacts
        * @description Runtime artifacts for the training job.
@@ -9108,6 +9460,7 @@ export type components = {
        *       },
        *       "availability_model": "spot",
        *       "cpu_count": 1,
+       *       "fabric": null,
        *       "memory": "2Gi",
        *       "node_count": 1
        *     }
@@ -9132,6 +9485,7 @@ export type components = {
        *       "oidc": {
        *         "enabled": false
        *       },
+       *       "runtime_secrets": null,
        *       "start_commands": [
        *         "python main.py"
        *       ]
@@ -12428,6 +12782,11 @@ export type components = {
         | string[]
         | null;
       /**
+       * Runtime Secrets
+       * @description Names of the secrets the deployment's pods may read, as in a Truss config. When set, the pods get only these and hf_access_token. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here. Can't be set with secrets.
+       */
+      runtime_secrets?: string[] | null;
+      /**
        * Name
        * @description Name of the model
        */
@@ -12589,6 +12948,11 @@ export type components = {
           }
         | string[]
         | null;
+      /**
+       * Runtime Secrets
+       * @description Names of the secrets the deployment's pods may read, as in a Truss config. When set, the pods get only these and hf_access_token. A custom engine build pulls the engine image with the DOCKER_REGISTRY_<host> secrets named here. Can't be set with secrets.
+       */
+      runtime_secrets?: string[] | null;
     };
     /** LibraryListingMetadataV1 */
     LibraryListingMetadata: {
@@ -13705,7 +14069,6 @@ export type components = {
       | "MODEL_API"
       | "SECRET"
       | "SERVICE_ACCOUNT"
-      | "TRAINING_LOOPS"
       | "TRAINING_PROJECT"
       | "VOLUME"
       | "WEBHOOK_CONFIG"
@@ -14117,7 +14480,9 @@ export type components = {
       | "AWS_EKS"
       | "AZURE_MANAGED_IDENTITY_V1"
       | "AZURE_MANAGED_IDENTITY_V2"
-      | "AZURE_AKS";
+      | "AZURE_AKS"
+      | "GCP_GKE"
+      | "GITLAB";
     /** PredefinedIdentityProviderV1 */
     PredefinedIdentityProvider: {
       /** @description Pass as `kind` when adding the provider */
@@ -14249,7 +14614,7 @@ export type components = {
       kind: components["schemas"]["PredefinedIdentityProviderKind"];
       /**
        * Issuer Url
-       * @description The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, or Azure Kubernetes Service, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.
+       * @description The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, or Google Kubernetes Engine, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.
        * @default null
        */
       issuer_url: string | null;
@@ -14294,7 +14659,7 @@ export type components = {
       kind: components["schemas"]["PredefinedIdentityProviderKind"];
       /**
        * Issuer Url
-       * @description The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, or Azure Kubernetes Service, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.
+       * @description The `iss` claim of the provider's tokens. When adding AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, or Google Kubernetes Engine, pass your issuer in the format the predefined identity providers endpoint shows; it's unique in the organization. Can't be passed for other providers, or changed. Always set in responses.
        */
       issuer_url?: string | null;
     };
@@ -14362,7 +14727,7 @@ export type components = {
       kind: components["schemas"]["PredefinedIdentityProviderKind"];
       /**
        * Issuer Url
-       * @description The issuer to check, for AWS IAM, Amazon EKS, Azure managed identity, and Azure Kubernetes Service, in the format the predefined identity providers endpoint shows
+       * @description The issuer to check, for AWS IAM, Amazon EKS, Azure managed identity, Azure Kubernetes Service, and Google Kubernetes Engine, in the format the predefined identity providers endpoint shows
        */
       issuer_url?: string | null;
     };
@@ -15095,7 +15460,9 @@ export type components = {
     };
     /**
      * TokenExchangeRequestV1
-     * @description An RFC 8693 token exchange request naming the trust rule to check as its audience.
+     * @description A token exchange request (RFC 8693). The trust rule goes in `audience`. Clients that can't
+     *     send `audience`, such as the OpenAI Python SDK, send `identity_provider_id` and
+     *     `service_account_id` instead.
      */
     TokenExchangeRequest: {
       /**
@@ -15118,10 +15485,22 @@ export type components = {
       subject_token_type: string;
       /**
        * Audience
-       * @description ID of the trust rule to check the JWT against
+       * @description ID of the trust rule to check the JWT against. Leave it out when you send `identity_provider_id`.
        * @example abcd1234
        */
-      audience: string;
+      audience?: string | null;
+      /**
+       * Identity Provider Id
+       * @description Only for clients that can't send `audience`, such as the OpenAI Python SDK. Despite its name, this is not a Baseten identity provider ID: it holds `trust-rule-` followed by the trust rule's ID. Send it with `service_account_id` and without `audience`.
+       * @example trust-rule-abcd1234
+       */
+      identity_provider_id?: string | null;
+      /**
+       * Service Account Id
+       * @description ID of the trust rule's service account. Required with `identity_provider_id`, and accepted only with it. The exchange fails if this isn't the rule's service account.
+       * @example wxyz5678
+       */
+      service_account_id?: string | null;
       /**
        * Requested Token Type
        * @description Optional; only `urn:ietf:params:oauth:token-type:access_token` is issued
@@ -15456,6 +15835,31 @@ export type components = {
        */
       decidable_canonical_model_ids: string[];
     };
+    /** GridRouteFallbackRuleV1 */
+    GridRouteFallbackRule: {
+      /**
+       * Targets
+       * @description Fallback waterfall, in the order it is tried. Entered when any of `conditions` is met on `target`; each failure moves to the next target until one succeeds.
+       */
+      targets: (
+        | components["schemas"]["GridRouteTargetBasetenModelAPI"]
+        | components["schemas"]["GridRouteTargetConnection"]
+        | components["schemas"]["GridRouteTargetIntelligent"]
+      )[];
+      /**
+       * Conditions
+       * @description Conditions on `target` that send a request down `targets`.
+       */
+      conditions: components["schemas"]["GridRouteUpstreamErrorFallbackCondition"][];
+    };
+    /** GridRouteFallbacksV1 */
+    GridRouteFallbacks: {
+      /**
+       * Rules
+       * @description Fallback rules for the route. At most one rule is supported today. Empty when the route has no fallback rules.
+       */
+      rules: components["schemas"]["GridRouteFallbackRule"][];
+    };
     /** GridRouteMetadataV1 */
     GridRouteMetadata: {
       /**
@@ -15571,6 +15975,14 @@ export type components = {
        */
       tradeoff: "cost" | "balanced" | "intelligence";
     };
+    /** GridRouteUpstreamErrorFallbackConditionV1 */
+    GridRouteUpstreamErrorFallbackCondition: {
+      /**
+       * @description Met by an upstream status of 400 or above. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      type: "UPSTREAM_ERROR";
+    };
     /** GridRouteV1 */
     GridRoute: {
       /**
@@ -15616,6 +16028,8 @@ export type components = {
         | components["schemas"]["GridRouteTargetBasetenModelAPI"]
         | components["schemas"]["GridRouteTargetConnection"]
         | components["schemas"]["GridRouteTargetIntelligent"];
+      /** @description Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above. */
+      fallbacks: components["schemas"]["GridRouteFallbacks"];
       /** @description Resolved model metadata; for an intelligent route, the envelope of its servable models' metadata. Null when nothing is linked or the metadata has no supported API formats. */
       metadata: components["schemas"]["GridRouteMetadata"] | null;
       /**
@@ -15639,6 +16053,59 @@ export type components = {
       items: components["schemas"]["GridRoute"][];
       /** @description Pagination metadata for the page. */
       pagination: components["schemas"]["PaginationResponse"];
+    };
+    /** UpsertGridRouteFallbackRuleV1 */
+    UpsertGridRouteFallbackRule: {
+      /**
+       * Targets
+       * @description Fallback waterfall, in the order it is tried. Entered when any of `conditions` is met on `target`; each failure moves to the next target until one succeeds, and the primary error is returned if all fail. At least one, with no target listed twice. Each needs known API formats and, unless the route is INTELLIGENT, must share an API format with `target`. INTELLIGENT targets are not supported as fallback targets.
+       * @example [
+       *       {
+       *         "connection_id": "abc1234",
+       *         "model": "claude-opus-5-5",
+       *         "type": "CONNECTION"
+       *       }
+       *     ]
+       */
+      targets: (
+        | components["schemas"]["UpsertGridRouteTargetBasetenModelAPI"]
+        | components["schemas"]["UpsertGridRouteTargetConnection"]
+        | components["schemas"]["UpsertGridRouteTargetIntelligent"]
+      )[];
+      /**
+       * Conditions
+       * @description Conditions on `target` that send a request down `targets`. At least one, with no condition type listed twice.
+       * @example [
+       *       {
+       *         "type": "UPSTREAM_ERROR"
+       *       }
+       *     ]
+       */
+      conditions: components["schemas"]["UpsertGridRouteUpstreamErrorFallbackCondition"][];
+    };
+    /** UpsertGridRouteFallbacksV1 */
+    UpsertGridRouteFallbacks: {
+      /**
+       * Rules
+       * @description Fallback rules for the route. At most one rule is supported today. Send [] for no fallback rules.
+       * @example [
+       *       {
+       *         "conditions": [
+       *           {
+       *             "type": "UPSTREAM_ERROR"
+       *           }
+       *         ],
+       *         "targets": [
+       *           {
+       *             "connection_id": "abc1234",
+       *             "model": "claude-opus-5-5",
+       *             "type": "CONNECTION"
+       *           }
+       *         ]
+       *       }
+       *     ]
+       */
+      rules: components["schemas"]["UpsertGridRouteFallbackRule"][];
     };
     /** UpsertGridRouteTargetBasetenModelAPIV1 */
     UpsertGridRouteTargetBasetenModelAPI: {
@@ -15692,6 +16159,14 @@ export type components = {
        */
       tradeoff: "cost" | "balanced" | "intelligence";
     };
+    /** UpsertGridRouteUpstreamErrorFallbackConditionV1 */
+    UpsertGridRouteUpstreamErrorFallbackCondition: {
+      /**
+       * @description Met by an upstream status of 400 or above. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      type: "UPSTREAM_ERROR";
+    };
     /** CreateGridRouteRequestV1 */
     CreateGridRouteRequest: {
       /**
@@ -15724,6 +16199,28 @@ export type components = {
        * @example Assistant for code review and debugging.
        */
       description?: string | null;
+      /**
+       * @description Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above. Omit for no fallbacks; null is not accepted.
+       * @example {
+       *       "rules": [
+       *         {
+       *           "conditions": [
+       *             {
+       *               "type": "UPSTREAM_ERROR"
+       *             }
+       *           ],
+       *           "targets": [
+       *             {
+       *               "connection_id": "abc1234",
+       *               "model": "claude-opus-5-5",
+       *               "type": "CONNECTION"
+       *             }
+       *           ]
+       *         }
+       *       ]
+       *     }
+       */
+      fallbacks?: components["schemas"]["UpsertGridRouteFallbacks"] | null;
     };
     /**
      * GridProviderV1
@@ -15757,7 +16254,7 @@ export type components = {
      * GridRouteUsageHarnessV1
      * @enum {string}
      */
-    GridRouteUsageHarness: "CLAUDE_CODE" | "OPENCODE" | "CODEX" | "PI";
+    GridRouteUsageHarness: "CLAUDE_CODE" | "OPENCODE" | "CODEX" | "PI" | "OMP";
     /** GridRouteUsageResultV1 */
     GridRouteUsageResult: {
       /**
@@ -15899,6 +16396,28 @@ export type components = {
        * @example Assistant
        */
       display_name?: string | null;
+      /**
+       * @description Fallback settings for the route. When any condition in a rule's `conditions` is met on `target`, the gateway enters that rule's `targets` waterfall: it tries `targets` in order, moving to the next one on any failure, until one succeeds. If all of them fail, the primary error is returned. UPSTREAM_ERROR is met by an upstream status of 400 or above. Replaces the route's fallbacks. Omit to keep the current fallbacks; send {"rules": []} to remove them. Null is not accepted.
+       * @example {
+       *       "rules": [
+       *         {
+       *           "conditions": [
+       *             {
+       *               "type": "UPSTREAM_ERROR"
+       *             }
+       *           ],
+       *           "targets": [
+       *             {
+       *               "connection_id": "abc1234",
+       *               "model": "claude-opus-5-5",
+       *               "type": "CONNECTION"
+       *             }
+       *           ]
+       *         }
+       *       ]
+       *     }
+       */
+      fallbacks?: components["schemas"]["UpsertGridRouteFallbacks"] | null;
     };
     /** GridHarnessDefaultsV1 */
     GridHarnessDefaults: {
@@ -15910,10 +16429,12 @@ export type components = {
       codex: components["schemas"]["GridHarnessModels"];
       /** @description Default models for Pi. */
       pi: components["schemas"]["GridHarnessModels"];
+      /** @description Default models for omp. */
+      omp: components["schemas"]["GridHarnessModels"];
     };
     /** GridHarnessModelV1 */
     GridHarnessModel: {
-      /** @description Where this role's route comes from. `team` covers both a route a team admin set and the default chosen from the team's Model API routes. */
+      /** @description `team` covers explicit team choices and automatic defaults from the team's routes. */
       source: components["schemas"]["GridSettingSource"];
       /** @description Route to use for this role. */
       route: components["schemas"]["GridRoute"];
@@ -15959,7 +16480,7 @@ export type components = {
        * @example Engineering
        */
       team_name: string;
-      /** @description Route for each model role of each coding harness. A role with no route set by a team admin uses the default chosen from the team's Model API routes: the recommended model for `primary` and the lowest-priced model for `background`. These defaults never use external-provider routes. */
+      /** @description Unless set by a team admin, `primary` uses the recommended Model API route. `background` uses the compatible direct team route with the lowest uncached input price, then output price, across Model APIs and external providers. Routes without both prices are skipped. */
       harness_defaults: components["schemas"]["GridHarnessDefaults"];
       /** @description Spend limits for Baseten Grid for members' spend in this team. */
       spend_limit: components["schemas"]["GridTeamSpendLimitSetting"];
@@ -15974,6 +16495,8 @@ export type components = {
       codex?: components["schemas"]["UpdateGridHarnessModels"] | null;
       /** @description Route IDs for the model roles to change; roles left out are unchanged. Every route must belong to the team. Pass null to clear every role, or omit to leave the harness unchanged. */
       pi?: components["schemas"]["UpdateGridHarnessModels"] | null;
+      /** @description Route IDs for the model roles to change; roles left out are unchanged. Every route must belong to the team. Pass null to clear every role, or omit to leave the harness unchanged. */
+      omp?: components["schemas"]["UpdateGridHarnessModels"] | null;
     };
     /** UpdateGridHarnessModelsV1 */
     UpdateGridHarnessModels: {
@@ -17440,6 +17963,221 @@ export type components = {
       max_memory_usage?: string | number;
     };
     /**
+     * @description Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings. Creating a sandbox with a non-empty network requires the sandbox network feature for the team; without it, creation returns 403 with details.error_code FEATURE_NOT_ENABLED.
+     * @example {
+     *       "firewall": {
+     *         "rulesets": [
+     *           "proxy"
+     *         ]
+     *       },
+     *       "proxy": {
+     *         "allowed_domains": [
+     *           "api.openai.com",
+     *           "pypi.org",
+     *           "files.pythonhosted.org",
+     *           "registry.npmjs.org"
+     *         ],
+     *         "routing": [
+     *           {
+     *             "destinations": [
+     *               "api.openai.com"
+     *             ],
+     *             "headers": {
+     *               "Authorization": "Bearer {{SECRET:openai-key}}"
+     *             },
+     *             "body": {
+     *               "user": "baseten-api-review-0916"
+     *             },
+     *             "secrets": {
+     *               "openai-key": "sk-proj-demo-not-a-valid-api-key"
+     *             }
+     *           }
+     *         ]
+     *       }
+     *     }
+     */
+    SandboxNetwork: {
+      /** @description Restricts the sandbox's outbound traffic to the platform proxy. Enforced on the host, so processes that ignore the proxy settings cannot bypass it. Omitted from responses when the sandbox has only rulesets this API does not support. */
+      firewall?: components["schemas"]["SandboxFirewallConfig"];
+      /**
+       * @description Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection
+       * @example {
+       *       "allowed_domains": [
+       *         "api.openai.com",
+       *         "pypi.org",
+       *         "files.pythonhosted.org",
+       *         "registry.npmjs.org"
+       *       ],
+       *       "routing": [
+       *         {
+       *           "destinations": [
+       *             "api.openai.com"
+       *           ],
+       *           "headers": {
+       *             "Authorization": "Bearer {{SECRET:openai-key}}"
+       *           },
+       *           "body": {
+       *             "user": "baseten-api-review-0916"
+       *           },
+       *           "secrets": {
+       *             "openai-key": "sk-proj-demo-not-a-valid-api-key"
+       *           }
+       *         }
+       *       ]
+       *     }
+       */
+      proxy?: components["schemas"]["SandboxProxyConfig"];
+      /**
+       * @description Subnet name for the sandbox. Always default; creation refuses any value.
+       * @example default
+       */
+      subnet?: string;
+    };
+    /**
+     * @description Firewall rulesets applied to the sandbox's outbound traffic
+     * @example {
+     *       "rulesets": [
+     *         "proxy"
+     *       ]
+     *     }
+     */
+    SandboxFirewallConfig: {
+      /**
+       * @description Rulesets to apply. default applies no restriction; proxy allows outbound traffic only to the platform proxy (plus DNS and the platform's own traffic) and requires proxy settings.
+       * @example [
+       *       "proxy"
+       *     ]
+       */
+      rulesets?: ("default" | "proxy")[];
+    };
+    /**
+     * @description Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection
+     * @example {
+     *       "allowed_domains": [
+     *         "api.openai.com",
+     *         "pypi.org",
+     *         "files.pythonhosted.org",
+     *         "registry.npmjs.org"
+     *       ],
+     *       "routing": [
+     *         {
+     *           "destinations": [
+     *             "api.openai.com"
+     *           ],
+     *           "headers": {
+     *             "Authorization": "Bearer {{SECRET:openai-key}}"
+     *           },
+     *           "body": {
+     *             "user": "baseten-api-review-0916"
+     *           },
+     *           "secrets": {
+     *             "openai-key": "sk-proj-demo-not-a-valid-api-key"
+     *           }
+     *         }
+     *       ]
+     *     }
+     */
+    SandboxProxyConfig: {
+      /**
+       * @description List of allowed external domains (allowlist). When set, only these domains are reachable through the proxy. Supports wildcards (e.g. *.storage.example.com). Enforced by the platform proxy; set firewall.rulesets to [proxy] to apply it to every process in the sandbox, including those that ignore the proxy environment variables.
+       * @example [
+       *       "api.openai.com",
+       *       "pypi.org",
+       *       "files.pythonhosted.org",
+       *       "registry.npmjs.org"
+       *     ]
+       */
+      allowed_domains?: string[];
+      /**
+       * @description Domains that bypass the proxy entirely via the NO_PROXY directive. Traffic to these destinations goes direct, not through the CONNECT tunnel. Supports wildcards. Note that localhost, private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), 169.254.169.254, .local and .internal are always bypassed by default. Not usable with firewall.rulesets [proxy], which blocks direct connections to these domains.
+       * @example [
+       *       "registry.npmjs.org"
+       *     ]
+       */
+      bypass?: string[];
+      /**
+       * @description List of forbidden external domains (denylist). When set, all domains except these are reachable through the proxy. Supports wildcards (e.g. *.malware.com). Cannot be combined with allowed_domains. Enforced by the platform proxy; set firewall.rulesets to [proxy] to apply it to every process in the sandbox, including those that ignore the proxy environment variables.
+       * @example [
+       *       "facebook.com",
+       *       "*.facebook.com"
+       *     ]
+       */
+      forbidden_domains?: string[];
+      /**
+       * @description Per-destination routing rules with header/body injection and secrets. Use destinations ["*"] for global rules that apply to all destinations.
+       * @example [
+       *       {
+       *         "destinations": [
+       *           "api.openai.com"
+       *         ],
+       *         "headers": {
+       *           "Authorization": "Bearer {{SECRET:openai-key}}"
+       *         },
+       *         "body": {
+       *           "user": "baseten-api-review-0916"
+       *         },
+       *         "secrets": {
+       *           "openai-key": "sk-proj-demo-not-a-valid-api-key"
+       *         }
+       *       }
+       *     ]
+       */
+      routing?: components["schemas"]["SandboxProxyTarget"][];
+    };
+    /**
+     * @description Routing rule that injects headers and body fields into requests matching the given destinations. Use destinations ["*"] for a global rule that applies to all proxied traffic.
+     * @example {
+     *       "destinations": [
+     *         "api.openai.com"
+     *       ],
+     *       "headers": {
+     *         "Authorization": "Bearer {{SECRET:openai-key}}"
+     *       },
+     *       "body": {
+     *         "user": "baseten-api-review-0916"
+     *       },
+     *       "secrets": {
+     *         "openai-key": "sk-proj-demo-not-a-valid-api-key"
+     *       }
+     *     }
+     */
+    SandboxProxyTarget: {
+      /**
+       * @description Body fields to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.
+       * @example {
+       *       "user": "baseten-api-review-0916"
+       *     }
+       */
+      body?: {
+        [key: string]: string;
+      };
+      /**
+       * @description Destination domains this rule applies to. Use ["*"] for a global rule that matches all destinations.
+       * @example [
+       *       "api.openai.com"
+       *     ]
+       */
+      destinations?: string[];
+      /**
+       * @description Headers to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.
+       * @example {
+       *       "Authorization": "Bearer {{SECRET:openai-key}}"
+       *     }
+       */
+      headers?: {
+        [key: string]: string;
+      };
+      /**
+       * @description Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.
+       * @example {
+       *       "openai-key": "sk-proj-demo-not-a-valid-api-key"
+       *     }
+       */
+      secrets?: {
+        [key: string]: string;
+      };
+    };
+    /**
      * @description Writable sandbox configuration. Fields are serialized at the root of the request or resource.
      * @example {
      *       "lifecycle": {
@@ -17582,9 +18320,6 @@ export type components = {
        *           "api.openai.com",
        *           "pypi.org",
        *           "files.pythonhosted.org",
-       *           "registry.npmjs.org"
-       *         ],
-       *         "bypass": [
        *           "registry.npmjs.org"
        *         ],
        *         "routing": [
@@ -17773,9 +18508,6 @@ export type components = {
        *           "api.openai.com",
        *           "pypi.org",
        *           "files.pythonhosted.org",
-       *           "registry.npmjs.org"
-       *         ],
-       *         "bypass": [
        *           "registry.npmjs.org"
        *         ],
        *         "routing": [
@@ -18834,238 +19566,6 @@ export type components = {
       /** @description Resources on this page. */
       items: components["schemas"]["Drive"][];
       pagination: components["schemas"]["SandboxApiPagination"];
-    };
-    /**
-     * @description Network configuration for a sandbox including firewall rulesets, domain filtering, and proxy settings. Creating a sandbox with a non-empty network requires the sandbox network feature for the team; without it, creation returns 403 with details.error_code FEATURE_NOT_ENABLED.
-     * @example {
-     *       "firewall": {
-     *         "rulesets": [
-     *           "proxy"
-     *         ]
-     *       },
-     *       "proxy": {
-     *         "allowed_domains": [
-     *           "api.openai.com",
-     *           "pypi.org",
-     *           "files.pythonhosted.org",
-     *           "registry.npmjs.org"
-     *         ],
-     *         "bypass": [
-     *           "registry.npmjs.org"
-     *         ],
-     *         "routing": [
-     *           {
-     *             "destinations": [
-     *               "api.openai.com"
-     *             ],
-     *             "headers": {
-     *               "Authorization": "Bearer {{SECRET:openai-key}}"
-     *             },
-     *             "body": {
-     *               "user": "baseten-api-review-0916"
-     *             },
-     *             "secrets": {
-     *               "openai-key": "sk-proj-demo-not-a-valid-api-key"
-     *             }
-     *           }
-     *         ]
-     *       }
-     *     }
-     */
-    SandboxNetwork: {
-      /** @description Restricts the sandbox's outbound traffic to the platform proxy. Enforced on the host, so processes that ignore the proxy settings cannot bypass it. */
-      firewall?: components["schemas"]["SandboxFirewallConfig"];
-      /**
-       * @description Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection
-       * @example {
-       *       "allowed_domains": [
-       *         "api.openai.com",
-       *         "pypi.org",
-       *         "files.pythonhosted.org",
-       *         "registry.npmjs.org"
-       *       ],
-       *       "bypass": [
-       *         "registry.npmjs.org"
-       *       ],
-       *       "routing": [
-       *         {
-       *           "destinations": [
-       *             "api.openai.com"
-       *           ],
-       *           "headers": {
-       *             "Authorization": "Bearer {{SECRET:openai-key}}"
-       *           },
-       *           "body": {
-       *             "user": "baseten-api-review-0916"
-       *           },
-       *           "secrets": {
-       *             "openai-key": "sk-proj-demo-not-a-valid-api-key"
-       *           }
-       *         }
-       *       ]
-       *     }
-       */
-      proxy?: components["schemas"]["SandboxProxyConfig"];
-      /**
-       * @description Subnet name for the sandbox. Always default; creation refuses any value.
-       * @example default
-       */
-      subnet?: string;
-    };
-    /**
-     * @description Firewall rulesets applied to the sandbox's outbound traffic
-     * @example {
-     *       "rulesets": [
-     *         "proxy"
-     *       ]
-     *     }
-     */
-    SandboxFirewallConfig: {
-      /**
-       * @description Rulesets to apply. default applies no restriction; proxy allows outbound traffic only to the platform proxy (plus DNS and the platform's own traffic) and requires proxy settings.
-       * @example [
-       *       "proxy"
-       *     ]
-       */
-      rulesets?: ("default" | "proxy")[];
-    };
-    /**
-     * @description Proxy configuration for routing sandbox HTTP traffic through the platform proxy with MITM inspection and per-destination header/body injection
-     * @example {
-     *       "allowed_domains": [
-     *         "api.openai.com",
-     *         "pypi.org",
-     *         "files.pythonhosted.org",
-     *         "registry.npmjs.org"
-     *       ],
-     *       "bypass": [
-     *         "registry.npmjs.org"
-     *       ],
-     *       "routing": [
-     *         {
-     *           "destinations": [
-     *             "api.openai.com"
-     *           ],
-     *           "headers": {
-     *             "Authorization": "Bearer {{SECRET:openai-key}}"
-     *           },
-     *           "body": {
-     *             "user": "baseten-api-review-0916"
-     *           },
-     *           "secrets": {
-     *             "openai-key": "sk-proj-demo-not-a-valid-api-key"
-     *           }
-     *         }
-     *       ]
-     *     }
-     */
-    SandboxProxyConfig: {
-      /**
-       * @description List of allowed external domains (allowlist). When set, only these domains are reachable. Supports wildcards (e.g. *.storage.example.com).
-       * @example [
-       *       "api.openai.com",
-       *       "pypi.org",
-       *       "files.pythonhosted.org",
-       *       "registry.npmjs.org"
-       *     ]
-       */
-      allowed_domains?: string[];
-      /**
-       * @description Domains that bypass the proxy entirely via the NO_PROXY directive. Traffic to these destinations goes direct, not through the CONNECT tunnel. Supports wildcards. Note that localhost, private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), 169.254.169.254, .local and .internal are always bypassed by default.
-       * @example [
-       *       "registry.npmjs.org"
-       *     ]
-       */
-      bypass?: string[];
-      /**
-       * @description List of forbidden external domains (denylist). When set, all domains except these are reachable. Supports wildcards (e.g. *.malware.com). Cannot be combined with allowed_domains.
-       * @example [
-       *       "facebook.com",
-       *       "*.facebook.com"
-       *     ]
-       */
-      forbidden_domains?: string[];
-      /**
-       * @description Per-destination routing rules with header/body injection and secrets. Use destinations ["*"] for global rules that apply to all destinations.
-       * @example [
-       *       {
-       *         "destinations": [
-       *           "api.openai.com"
-       *         ],
-       *         "headers": {
-       *           "Authorization": "Bearer {{SECRET:openai-key}}"
-       *         },
-       *         "body": {
-       *           "user": "baseten-api-review-0916"
-       *         },
-       *         "secrets": {
-       *           "openai-key": "sk-proj-demo-not-a-valid-api-key"
-       *         }
-       *       }
-       *     ]
-       */
-      routing?: components["schemas"]["SandboxProxyTarget"][];
-    };
-    /**
-     * @description Routing rule that injects headers and body fields into requests matching the given destinations. Use destinations ["*"] for a global rule that applies to all proxied traffic.
-     * @example {
-     *       "destinations": [
-     *         "api.openai.com"
-     *       ],
-     *       "headers": {
-     *         "Authorization": "Bearer {{SECRET:openai-key}}"
-     *       },
-     *       "body": {
-     *         "user": "baseten-api-review-0916"
-     *       },
-     *       "secrets": {
-     *         "openai-key": "sk-proj-demo-not-a-valid-api-key"
-     *       }
-     *     }
-     */
-    SandboxProxyTarget: {
-      /**
-       * @description Body fields to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.
-       * @example {
-       *       "user": "baseten-api-review-0916"
-       *     }
-       */
-      body?: {
-        [key: string]: string;
-      };
-      /**
-       * @description Destination domains this rule applies to. Use ["*"] for a global rule that matches all destinations.
-       * @example [
-       *       "api.openai.com"
-       *     ]
-       */
-      destinations?: string[];
-      /**
-       * @description Headers to inject into matching requests. Values may contain {{SECRET:name}} references resolved from this rule's secrets.
-       * @example {
-       *       "Authorization": "Bearer {{SECRET:openai-key}}"
-       *     }
-       */
-      headers?: {
-        [key: string]: string;
-      };
-      /**
-       * @description Named secret values for this routing rule, referenced in headers/body via {{SECRET:name}}. Stored encrypted at rest. Write-only: never returned in API responses.
-       * @example {
-       *       "openai-key": "sk-proj-demo-not-a-valid-api-key"
-       *     }
-       */
-      secrets?: {
-        [key: string]: string;
-      };
-    };
-    GetTelemetryExportConfigParams: {
-      /**
-       * Export Type
-       * @description Kind of telemetry export configuration to get
-       * @enum {string}
-       */
-      export_type?: "logs" | "metrics" | "genai_traces";
     };
     GetVolumesParams: {
       /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
@@ -21041,10 +21541,17 @@ export type BucketWidth = components["schemas"]["BucketWidth"];
 export type LibraryListingModality = components["schemas"]["LibraryListingModality"];
 export type ResourceKind = components["schemas"]["ResourceKind"];
 export type TelemetryExportConfig = components["schemas"]["TelemetryExportConfig"];
+export type TelemetryExportMetricsTemporality =
+  components["schemas"]["TelemetryExportMetricsTemporality"];
+export type TelemetryExportProtocol = components["schemas"]["TelemetryExportProtocol"];
+export type TelemetryExportType = components["schemas"]["TelemetryExportType"];
+export type TelemetryExportConfigs = components["schemas"]["TelemetryExportConfigs"];
 export type CreateTelemetryExportConfigRequest =
   components["schemas"]["CreateTelemetryExportConfigRequest"];
-export type PatchTelemetryExportConfigRequest =
-  components["schemas"]["PatchTelemetryExportConfigRequest"];
+export type TelemetryExportConfigTombstone =
+  components["schemas"]["TelemetryExportConfigTombstone"];
+export type UpdateTelemetryExportConfigRequest =
+  components["schemas"]["UpdateTelemetryExportConfigRequest"];
 export type PaginationResponse = components["schemas"]["PaginationResponse"];
 export type VolumeTag = components["schemas"]["VolumeTag"];
 export type Volume = components["schemas"]["Volume"];
@@ -21200,6 +21707,7 @@ export type AuditLogEventCustomRoleDeleted =
   components["schemas"]["AuditLogEventCustomRoleDeleted"];
 export type AuditLogEventCustomRoleUpdated =
   components["schemas"]["AuditLogEventCustomRoleUpdated"];
+export type AuditLogEventDefaultRole = components["schemas"]["AuditLogEventDefaultRole"];
 export type AuditLogEventDirectoryGroupRoleUpdated =
   components["schemas"]["AuditLogEventDirectoryGroupRoleUpdated"];
 export type AuditLogEventEnvironmentCreated =
@@ -21234,6 +21742,16 @@ export type AuditLogEventIdentityProviderDeleted =
   components["schemas"]["AuditLogEventIdentityProviderDeleted"];
 export type AuditLogEventIdentityProviderUpdated =
   components["schemas"]["AuditLogEventIdentityProviderUpdated"];
+export type AuditLogEventInvitedUserRemovedFromTeam =
+  components["schemas"]["AuditLogEventInvitedUserRemovedFromTeam"];
+export type AuditLogEventInvitedUserRemoved =
+  components["schemas"]["AuditLogEventInvitedUserRemoved"];
+export type AuditLogEventInvitedUserRoleUpdated =
+  components["schemas"]["AuditLogEventInvitedUserRoleUpdated"];
+export type AuditLogEventInvitedUserTeamAssignment =
+  components["schemas"]["AuditLogEventInvitedUserTeamAssignment"];
+export type AuditLogEventInvitedUserTeamRoleUpdated =
+  components["schemas"]["AuditLogEventInvitedUserTeamRoleUpdated"];
 export type AuditLogEventLoopsCheckpointTtlUpdated =
   components["schemas"]["AuditLogEventLoopsCheckpointTtlUpdated"];
 export type AuditLogEventModelDeleted = components["schemas"]["AuditLogEventModelDeleted"];
@@ -21263,6 +21781,10 @@ export type AuditLogEventOrganizationApiKeySettingsUpdated =
   components["schemas"]["AuditLogEventOrganizationApiKeySettingsUpdated"];
 export type AuditLogEventOrganizationCheckpointTtlPolicyUpdated =
   components["schemas"]["AuditLogEventOrganizationCheckpointTtlPolicyUpdated"];
+export type AuditLogEventOrganizationDefaultRolesUpdated =
+  components["schemas"]["AuditLogEventOrganizationDefaultRolesUpdated"];
+export type AuditLogEventOrganizationIpAllowlistUpdated =
+  components["schemas"]["AuditLogEventOrganizationIpAllowlistUpdated"];
 export type AuditLogEventPredefinedIdentityProviderConfig =
   components["schemas"]["AuditLogEventPredefinedIdentityProviderConfig"];
 export type AuditLogEventPromotionSettingsOverride =
@@ -21301,6 +21823,8 @@ export type AuditLogEventSshCertificateSigned =
   components["schemas"]["AuditLogEventSshCertificateSigned"];
 export type AuditLogEventTeamCreated = components["schemas"]["AuditLogEventTeamCreated"];
 export type AuditLogEventTeamDeleted = components["schemas"]["AuditLogEventTeamDeleted"];
+export type AuditLogEventTeamIpAllowlistUpdated =
+  components["schemas"]["AuditLogEventTeamIpAllowlistUpdated"];
 export type AuditLogEventTeamUpdated = components["schemas"]["AuditLogEventTeamUpdated"];
 export type AuditLogEventTelemetryExportCreated =
   components["schemas"]["AuditLogEventTelemetryExportCreated"];
@@ -21513,6 +22037,7 @@ export type AwsOidcDockerAuth = components["schemas"]["AwsOidcDockerAuth"];
 export type CreateJobWeightConfig = components["schemas"]["CreateJobWeightConfig"];
 export type CreateTrainingJobAccelerator = components["schemas"]["CreateTrainingJobAccelerator"];
 export type CreateTrainingJobCompute = components["schemas"]["CreateTrainingJobCompute"];
+export type CreateTrainingJobFabric = components["schemas"]["CreateTrainingJobFabric"];
 export type CreateTrainingJobImage = components["schemas"]["CreateTrainingJobImage"];
 export type CreateTrainingJobOidcConfig = components["schemas"]["CreateTrainingJobOIDCConfig"];
 export type CreateTrainingJobRuntime = components["schemas"]["CreateTrainingJobRuntime"];
@@ -21802,19 +22327,27 @@ export type GridToken = components["schemas"]["GridToken"];
 export type GridRouteAliasKind = components["schemas"]["GridRouteAliasKind"];
 export type GridRouteAlias = components["schemas"]["GridRouteAlias"];
 export type GridRouteClassifier = components["schemas"]["GridRouteClassifier"];
+export type GridRouteFallbackRule = components["schemas"]["GridRouteFallbackRule"];
+export type GridRouteFallbacks = components["schemas"]["GridRouteFallbacks"];
 export type GridRouteMetadata = components["schemas"]["GridRouteMetadata"];
 export type GridRouteTargetBasetenModelApi =
   components["schemas"]["GridRouteTargetBasetenModelAPI"];
 export type GridRouteTargetConnection = components["schemas"]["GridRouteTargetConnection"];
 export type GridRouteTargetIntelligent = components["schemas"]["GridRouteTargetIntelligent"];
+export type GridRouteUpstreamErrorFallbackCondition =
+  components["schemas"]["GridRouteUpstreamErrorFallbackCondition"];
 export type GridRoute = components["schemas"]["GridRoute"];
 export type GridRoutesResponse = components["schemas"]["GridRoutesResponse"];
+export type UpsertGridRouteFallbackRule = components["schemas"]["UpsertGridRouteFallbackRule"];
+export type UpsertGridRouteFallbacks = components["schemas"]["UpsertGridRouteFallbacks"];
 export type UpsertGridRouteTargetBasetenModelApi =
   components["schemas"]["UpsertGridRouteTargetBasetenModelAPI"];
 export type UpsertGridRouteTargetConnection =
   components["schemas"]["UpsertGridRouteTargetConnection"];
 export type UpsertGridRouteTargetIntelligent =
   components["schemas"]["UpsertGridRouteTargetIntelligent"];
+export type UpsertGridRouteUpstreamErrorFallbackCondition =
+  components["schemas"]["UpsertGridRouteUpstreamErrorFallbackCondition"];
 export type CreateGridRouteRequest = components["schemas"]["CreateGridRouteRequest"];
 export type GridProvider = components["schemas"]["GridProvider"];
 export type GridRouteUsageBucket = components["schemas"]["GridRouteUsageBucket"];
@@ -21931,6 +22464,10 @@ export type SandboxPorts = components["schemas"]["SandboxPorts"];
 export type SandboxPort = components["schemas"]["SandboxPort"];
 export type SandboxMetadataLabels = components["schemas"]["SandboxMetadataLabels"];
 export type SandboxFilesystem = components["schemas"]["SandboxFilesystem"];
+export type SandboxNetwork = components["schemas"]["SandboxNetwork"];
+export type SandboxFirewallConfig = components["schemas"]["SandboxFirewallConfig"];
+export type SandboxProxyConfig = components["schemas"]["SandboxProxyConfig"];
+export type SandboxProxyTarget = components["schemas"]["SandboxProxyTarget"];
 export type SandboxConfiguration = components["schemas"]["SandboxConfiguration"];
 export type CreateSandboxRequest = components["schemas"]["CreateSandboxRequest"];
 export type UpdateSandboxRequest = components["schemas"]["UpdateSandboxRequest"];
@@ -21976,12 +22513,6 @@ export type CreateDriveRequest = components["schemas"]["CreateDriveRequest"];
 export type UpdateDriveRequest = components["schemas"]["UpdateDriveRequest"];
 export type Drive = components["schemas"]["Drive"];
 export type ListDrivesResponse = components["schemas"]["ListDrivesResponse"];
-export type SandboxNetwork = components["schemas"]["SandboxNetwork"];
-export type SandboxFirewallConfig = components["schemas"]["SandboxFirewallConfig"];
-export type SandboxProxyConfig = components["schemas"]["SandboxProxyConfig"];
-export type SandboxProxyTarget = components["schemas"]["SandboxProxyTarget"];
-export type GetTelemetryExportConfigParams =
-  components["schemas"]["GetTelemetryExportConfigParams"];
 export type GetVolumesParams = components["schemas"]["GetVolumesParams"];
 export type GetVolumesNamespacesParams = components["schemas"]["GetVolumesNamespacesParams"];
 export type GetVolumesSyncsParams = components["schemas"]["GetVolumesSyncsParams"];

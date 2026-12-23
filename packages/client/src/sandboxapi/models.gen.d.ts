@@ -878,6 +878,17 @@ export type components = {
       /** @description With content=true, fail with 422 when the matching files hold more bytes (default: 33554432, 32 MiB; at most 268435456, 256 MiB) */
       maxBytes?: number;
     };
+    GetProcessLogsRawParams: {
+      /**
+       * @description Output stream: stdout (default) or stderr
+       * @enum {string}
+       */
+      stream?: "stdout" | "stderr";
+      /** @description Absolute offset of the first byte to return. Defaults to the first retained byte. */
+      offset?: number;
+      /** @description Most bytes to return. Absent or 0: everything up to the current end of the output. */
+      limit?: number;
+    };
     GetProcessWaitParams: {
       /** @description Seconds to wait (default and max 119; larger values are capped) */
       timeout?: number;
@@ -980,6 +991,7 @@ export type DeleteFilesystemParams = components["schemas"]["DeleteFilesystemPara
 export type GetFilesystemParams = components["schemas"]["GetFilesystemParams"];
 export type DeleteFilesystemTreeParams = components["schemas"]["DeleteFilesystemTreeParams"];
 export type GetFilesystemTreeParams = components["schemas"]["GetFilesystemTreeParams"];
+export type GetProcessLogsRawParams = components["schemas"]["GetProcessLogsRawParams"];
 export type GetProcessWaitParams = components["schemas"]["GetProcessWaitParams"];
 export type PostStandbyParams = components["schemas"]["PostStandbyParams"];
 export type GetWatchFilesystemParams = components["schemas"]["GetWatchFilesystemParams"];

@@ -30,6 +30,7 @@ import type {
   GetFilesystemSearchParams,
   GetFilesystemTreeParams,
   GetNetworkProcessPortsResponse,
+  GetProcessLogsRawParams,
   GetProcessResponse,
   GetProcessWaitParams,
   GetWatchFilesystemParams,
@@ -443,6 +444,22 @@ export class ApiClient {
       query: null,
       body: null,
       errorCodes: { 404: "ErrorResponse", 422: "ErrorResponse", 500: "ErrorResponse" },
+    });
+  }
+
+  /** Read a range of process output */
+  async getProcessLogsRaw(params: {
+    identifier: string;
+    params?: GetProcessLogsRawParams;
+  }): Promise<Response> {
+    return this._do({
+      method: "GET",
+      pathFmt: "/process/{}/logs/raw",
+      pathArgs: [params.identifier],
+      query: params.params ?? null,
+      body: null,
+      accept: "application/octet-stream",
+      errorCodes: { 400: "ErrorResponse", 404: "ErrorResponse", 416: "ErrorResponse" },
     });
   }
 
