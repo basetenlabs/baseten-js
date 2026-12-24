@@ -15,6 +15,7 @@ import type {
   ApiKey,
   ApiKeyTombstone,
   ApiKeys,
+  ArchiveSandboxParams,
   CancelPromotionResponse,
   Chain,
   ChainDeployment,
@@ -57,12 +58,16 @@ import type {
   CreateLoopsTrainerRequest,
   CreateModelDeploymentRequest,
   CreateModelRequest,
+  CreateSandboxInstanceSnapshotParams,
   CreateSandboxParams,
   CreateSandboxPreviewParams,
   CreateSandboxPreviewRequest,
   CreateSandboxPreviewTokenParams,
   CreateSandboxPreviewTokenRequest,
   CreateSandboxRequest,
+  CreateSandboxScheduleParams,
+  CreateSandboxScheduleRequest,
+  CreateSandboxSnapshotRequest,
   CreateSandboxVolumeParams,
   CreateSandboxVolumeRequest,
   CreateServiceAccountRequest,
@@ -85,9 +90,12 @@ import type {
   DeleteImageParams,
   DeleteImageTagParams,
   DeleteLoopsRunResponse,
+  DeleteSandboxInstanceSnapshotParams,
   DeleteSandboxParams,
   DeleteSandboxPreviewParams,
   DeleteSandboxPreviewTokenParams,
+  DeleteSandboxScheduleParams,
+  DeleteSandboxSnapshotParams,
   DeleteSandboxVolumeParams,
   DeleteVolumeRequest,
   DeleteVolumeResponse,
@@ -119,6 +127,10 @@ import type {
   EnvironmentTombstone,
   Environments,
   ExploreMetadataResponse,
+  ForkSandboxParams,
+  ForkSandboxRequest,
+  ForkSandboxSnapshotParams,
+  ForkSandboxSnapshotRequest,
   GatewayEventsResponse,
   GatewayKeyInfo,
   GetAccessAssignmentsParams,
@@ -191,7 +203,10 @@ import type {
   GetSandboxMetricsParams,
   GetSandboxParams,
   GetSandboxPreviewParams,
+  GetSandboxScheduleParams,
+  GetSandboxSnapshotParams,
   GetSandboxVolumeParams,
+  GetSecretsUsagesParams,
   GetServiceAccountsParams,
   GetTeamsLoopsRunsParams,
   GetTeamsLoopsSamplersParams,
@@ -259,11 +274,18 @@ import type {
   ListLoopsSamplersResponse,
   ListSandboxImageTagsResponse,
   ListSandboxImagesResponse,
+  ListSandboxInstanceSnapshotsParams,
   ListSandboxLibraryImagesResponse,
   ListSandboxPreviewTokensParams,
   ListSandboxPreviewTokensResponse,
   ListSandboxPreviewsParams,
   ListSandboxPreviewsResponse,
+  ListSandboxScheduleExecutionsParams,
+  ListSandboxScheduleExecutionsResponse,
+  ListSandboxSchedulesParams,
+  ListSandboxSchedulesResponse,
+  ListSandboxSnapshotsParams,
+  ListSandboxSnapshotsResponse,
   ListSandboxVolumesParams,
   ListSandboxVolumesResponse,
   ListSandboxesParams,
@@ -309,6 +331,7 @@ import type {
   RegisterApiKeyRequest,
   RegisterApiKeyResponse,
   RequestBackpressureSettings,
+  RestoreSandboxInstanceSnapshotParams,
   RestoreVolumeVersionRequest,
   RestoreVolumeVersionResponse,
   RetryDeploymentResponse,
@@ -319,11 +342,14 @@ import type {
   SandboxMetrics,
   SandboxPreview,
   SandboxPreviewToken,
+  SandboxSchedule,
+  SandboxSnapshot,
   SandboxVolume,
   SearchTrainingJobsRequest,
   SearchTrainingJobsResponse,
   Secret,
   SecretTombstone,
+  SecretUsages,
   Secrets,
   ServiceAccount,
   ServiceAccounts,
@@ -360,6 +386,7 @@ import type {
   TrainingJobCheckpointTombstone,
   TrainingJobTombstone,
   TrainingProjectTombstone,
+  UnarchiveSandboxParams,
   UpdateAccessRoleRequest,
   UpdateAccessTrustRuleRequest,
   UpdateAutoscalingSettings,
@@ -391,6 +418,8 @@ import type {
   UpdateSandboxPreviewParams,
   UpdateSandboxPreviewRequest,
   UpdateSandboxRequest,
+  UpdateSandboxScheduleParams,
+  UpdateSandboxScheduleRequest,
   UpdateSandboxVolumeParams,
   UpdateSandboxVolumeRequest,
   UpdateServiceAccountRequest,
@@ -458,6 +487,22 @@ export class ApiClient {
     this.fetchImpl = options.fetch ?? defaultFetch;
   }
 
+  /** Archive a sandbox */
+  async archiveSandbox(params: {
+    sandbox_name: string;
+    params?: ArchiveSandboxParams;
+  }): Promise<Sandbox> {
+    return this._doJson<Sandbox>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/archive",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: null,
+      successCodes: [202],
+      errorCodes: null,
+    });
+  }
+
   /** Clean up unused images */
   async cleanupImages(params?: {
     params?: CleanupImagesParams;
@@ -504,6 +549,23 @@ export class ApiClient {
     });
   }
 
+  /** Snapshot a sandbox */
+  async createSandboxInstanceSnapshot(params: {
+    sandbox_name: string;
+    params?: CreateSandboxInstanceSnapshotParams;
+    request: CreateSandboxSnapshotRequest;
+  }): Promise<SandboxSnapshot> {
+    return this._doJson<SandboxSnapshot>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/snapshots",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: params.request,
+      successCodes: [201],
+      errorCodes: null,
+    });
+  }
+
   /** Create a sandbox preview */
   async createSandboxPreview(params: {
     sandbox_name: string;
@@ -532,6 +594,23 @@ export class ApiClient {
       method: "POST",
       pathFmt: "/v1/sandboxes/instances/{}/previews/{}/tokens",
       pathArgs: [params.sandbox_name, params.preview_name],
+      query: params.params ?? null,
+      body: params.request,
+      successCodes: [201],
+      errorCodes: null,
+    });
+  }
+
+  /** Create a sandbox schedule */
+  async createSandboxSchedule(params: {
+    sandbox_name: string;
+    params?: CreateSandboxScheduleParams;
+    request: CreateSandboxScheduleRequest;
+  }): Promise<SandboxSchedule> {
+    return this._doJson<SandboxSchedule>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/schedules",
+      pathArgs: [params.sandbox_name],
       query: params.params ?? null,
       body: params.request,
       successCodes: [201],
@@ -874,6 +953,22 @@ export class ApiClient {
     });
   }
 
+  /** Delete a sandbox's snapshot */
+  async deleteSandboxInstanceSnapshot(params: {
+    sandbox_name: string;
+    snapshot_id: string;
+    params?: DeleteSandboxInstanceSnapshotParams;
+  }): Promise<SandboxSnapshot> {
+    return this._doJson<SandboxSnapshot>({
+      method: "DELETE",
+      pathFmt: "/v1/sandboxes/instances/{}/snapshots/{}",
+      pathArgs: [params.sandbox_name, params.snapshot_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Delete a sandbox preview */
   async deleteSandboxPreview(params: {
     sandbox_name: string;
@@ -904,6 +999,37 @@ export class ApiClient {
       query: params.params ?? null,
       body: null,
       successCodes: [204],
+      errorCodes: null,
+    });
+  }
+
+  /** Delete a sandbox schedule */
+  async deleteSandboxSchedule(params: {
+    sandbox_name: string;
+    schedule_id: string;
+    params?: DeleteSandboxScheduleParams;
+  }): Promise<SandboxSchedule> {
+    return this._doJson<SandboxSchedule>({
+      method: "DELETE",
+      pathFmt: "/v1/sandboxes/instances/{}/schedules/{}",
+      pathArgs: [params.sandbox_name, params.schedule_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Delete a snapshot */
+  async deleteSandboxSnapshot(params: {
+    snapshot_id: string;
+    params?: DeleteSandboxSnapshotParams;
+  }): Promise<SandboxSnapshot> {
+    return this._doJson<SandboxSnapshot>({
+      method: "DELETE",
+      pathFmt: "/v1/sandboxes/snapshots/{}",
+      pathArgs: [params.snapshot_id],
+      query: params.params ?? null,
+      body: null,
       errorCodes: null,
     });
   }
@@ -1094,6 +1220,40 @@ export class ApiClient {
       pathArgs: [params.volume_namespace, params.volume_name, params.volume_version],
       query: null,
       body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Fork a sandbox */
+  async forkSandbox(params: {
+    sandbox_name: string;
+    params?: ForkSandboxParams;
+    request: ForkSandboxRequest;
+  }): Promise<Sandbox> {
+    return this._doJson<Sandbox>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/fork",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: params.request,
+      successCodes: [201],
+      errorCodes: null,
+    });
+  }
+
+  /** Fork a snapshot into a new sandbox */
+  async forkSandboxSnapshot(params: {
+    snapshot_id: string;
+    params?: ForkSandboxSnapshotParams;
+    request: ForkSandboxSnapshotRequest;
+  }): Promise<Sandbox> {
+    return this._doJson<Sandbox>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/snapshots/{}/fork",
+      pathArgs: [params.snapshot_id],
+      query: params.params ?? null,
+      body: params.request,
+      successCodes: [201],
       errorCodes: null,
     });
   }
@@ -2527,6 +2687,37 @@ export class ApiClient {
     });
   }
 
+  /** Get a sandbox schedule */
+  async getSandboxSchedule(params: {
+    sandbox_name: string;
+    schedule_id: string;
+    params?: GetSandboxScheduleParams;
+  }): Promise<SandboxSchedule> {
+    return this._doJson<SandboxSchedule>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/instances/{}/schedules/{}",
+      pathArgs: [params.sandbox_name, params.schedule_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Get a snapshot */
+  async getSandboxSnapshot(params: {
+    snapshot_id: string;
+    params?: GetSandboxSnapshotParams;
+  }): Promise<SandboxSnapshot> {
+    return this._doJson<SandboxSnapshot>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/snapshots/{}",
+      pathArgs: [params.snapshot_id],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** Get a volume */
   async getSandboxVolume(params: {
     volume_name: string;
@@ -2549,6 +2740,21 @@ export class ApiClient {
       pathFmt: "/v1/secrets",
       pathArgs: [],
       query: null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** Lists the workloads that use a secret */
+  async getSecretsUsages(params: {
+    secret_id: string;
+    params?: GetSecretsUsagesParams;
+  }): Promise<SecretUsages> {
+    return this._doJson<SecretUsages>({
+      method: "GET",
+      pathFmt: "/v1/secrets/{}/usages",
+      pathArgs: [params.secret_id],
+      query: params.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -3178,6 +3384,21 @@ export class ApiClient {
     });
   }
 
+  /** List a sandbox's snapshots */
+  async listSandboxInstanceSnapshots(params: {
+    sandbox_name: string;
+    params?: ListSandboxInstanceSnapshotsParams;
+  }): Promise<ListSandboxSnapshotsResponse> {
+    return this._doJson<ListSandboxSnapshotsResponse>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/instances/{}/snapshots",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
   /** List built-in sandbox images */
   async listSandboxLibraryImages(): Promise<ListSandboxLibraryImagesResponse> {
     return this._doJson<ListSandboxLibraryImagesResponse>({
@@ -3216,6 +3437,50 @@ export class ApiClient {
       pathFmt: "/v1/sandboxes/instances/{}/previews/{}/tokens",
       pathArgs: [params.sandbox_name, params.preview_name],
       query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** List sandbox schedule executions */
+  async listSandboxScheduleExecutions(params: {
+    sandbox_name: string;
+    params?: ListSandboxScheduleExecutionsParams;
+  }): Promise<ListSandboxScheduleExecutionsResponse> {
+    return this._doJson<ListSandboxScheduleExecutionsResponse>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/instances/{}/schedule_executions",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** List sandbox schedules */
+  async listSandboxSchedules(params: {
+    sandbox_name: string;
+    params?: ListSandboxSchedulesParams;
+  }): Promise<ListSandboxSchedulesResponse> {
+    return this._doJson<ListSandboxSchedulesResponse>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/instances/{}/schedules",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: null,
+      errorCodes: null,
+    });
+  }
+
+  /** List snapshots */
+  async listSandboxSnapshots(params?: {
+    params?: ListSandboxSnapshotsParams;
+  }): Promise<ListSandboxSnapshotsResponse> {
+    return this._doJson<ListSandboxSnapshotsResponse>({
+      method: "GET",
+      pathFmt: "/v1/sandboxes/snapshots",
+      pathArgs: [],
+      query: params?.params ?? null,
       body: null,
       errorCodes: null,
     });
@@ -5064,6 +5329,39 @@ export class ApiClient {
     });
   }
 
+  /** Restore a sandbox from a snapshot */
+  async restoreSandboxInstanceSnapshot(params: {
+    sandbox_name: string;
+    snapshot_id: string;
+    params?: RestoreSandboxInstanceSnapshotParams;
+  }): Promise<SandboxSnapshot> {
+    return this._doJson<SandboxSnapshot>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/snapshots/{}/restore",
+      pathArgs: [params.sandbox_name, params.snapshot_id],
+      query: params.params ?? null,
+      body: null,
+      successCodes: [202],
+      errorCodes: null,
+    });
+  }
+
+  /** Unarchive a sandbox */
+  async unarchiveSandbox(params: {
+    sandbox_name: string;
+    params?: UnarchiveSandboxParams;
+  }): Promise<Sandbox> {
+    return this._doJson<Sandbox>({
+      method: "POST",
+      pathFmt: "/v1/sandboxes/instances/{}/unarchive",
+      pathArgs: [params.sandbox_name],
+      query: params.params ?? null,
+      body: null,
+      successCodes: [202],
+      errorCodes: null,
+    });
+  }
+
   /** Update a drive */
   async updateDrive(params: {
     drive_name: string;
@@ -5107,6 +5405,23 @@ export class ApiClient {
       method: "PATCH",
       pathFmt: "/v1/sandboxes/instances/{}/previews/{}",
       pathArgs: [params.sandbox_name, params.preview_name],
+      query: params.params ?? null,
+      body: params.request,
+      errorCodes: null,
+    });
+  }
+
+  /** Update a sandbox schedule */
+  async updateSandboxSchedule(params: {
+    sandbox_name: string;
+    schedule_id: string;
+    params?: UpdateSandboxScheduleParams;
+    request: UpdateSandboxScheduleRequest;
+  }): Promise<SandboxSchedule> {
+    return this._doJson<SandboxSchedule>({
+      method: "PATCH",
+      pathFmt: "/v1/sandboxes/instances/{}/schedules/{}",
+      pathArgs: [params.sandbox_name, params.schedule_id],
       query: params.params ?? null,
       body: params.request,
       errorCodes: null,
