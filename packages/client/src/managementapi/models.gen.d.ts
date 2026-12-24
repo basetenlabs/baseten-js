@@ -6,6 +6,16 @@
 export type components = {
   schemas: {
     /**
+     * V1InteractiveSessionAuthProvider
+     * @enum {string}
+     */
+    V1InteractiveSessionAuthProvider: "github" | "microsoft";
+    /**
+     * V1InteractiveSessionProvider
+     * @enum {string}
+     */
+    V1InteractiveSessionProvider: "vs_code" | "cursor" | "ssh";
+    /**
      * DeploymentConfigOutputFormat
      * @enum {string}
      */
@@ -224,16 +234,6 @@ export type components = {
       is_frontend_deployment?: boolean;
       git_info?: components["schemas"]["GitInfo"] | null;
     };
-    /**
-     * V1InteractiveSessionAuthProvider
-     * @enum {string}
-     */
-    V1InteractiveSessionAuthProvider: "github" | "microsoft";
-    /**
-     * V1InteractiveSessionProvider
-     * @enum {string}
-     */
-    V1InteractiveSessionProvider: "vs_code" | "cursor" | "ssh";
     /**
      * V1InteractiveSessionTrigger
      * @enum {string}
@@ -1696,6 +1696,18 @@ export type components = {
        * @description Name of the team the secret belongs to
        */
       team_name: string;
+      /**
+       * Active
+       * @description Whether a workload that imports this secret is building or running with it now, including workloads you can't read. Absent until secret usage is available for your organization.
+       * @default null
+       */
+      active: boolean | null;
+      /**
+       * Last Active At
+       * @description Last time a workload that imports this secret built or ran with it, in ISO 8601 format, including workloads you can't read. The current time while one is building or running. Null when no workload that still imports it has built or run with it. Absent until secret usage is available for your organization.
+       * @default null
+       */
+      last_active_at: string | null;
     };
     /**
      * SecretsV1
@@ -1733,6 +1745,62 @@ export type components = {
        * @description Name of the deleted secret
        */
       name: string;
+    };
+    /**
+     * SecretDeploymentUsageV1
+     * @description A deployment that imports a secret.
+     */
+    SecretDeploymentUsage: {
+      /**
+       * Active
+       * @description Whether this workload is building or running now.
+       */
+      active: boolean;
+      /**
+       * Last Active At
+       * @description Last time this workload built or ran with the secret, in ISO 8601 format. The current time while it is building or running. Null when no usage is recorded.
+       * @default null
+       */
+      last_active_at: string | null;
+      /**
+       * Workload Type
+       * @constant
+       */
+      workload_type: "DEPLOYMENT";
+      deployment: components["schemas"]["SecretDeployment"];
+    };
+    /**
+     * SecretDeploymentV1
+     * @description A deployment and its parent model.
+     */
+    SecretDeployment: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string | null;
+      /** Model Id */
+      model_id: string;
+      /** Model Name */
+      model_name: string | null;
+    };
+    /**
+     * SecretUsagesV1
+     * @description A page of the workloads that import a secret: those building or running first, then the
+     *     most recently active.
+     */
+    SecretUsages: {
+      /**
+       * Items
+       * @description Items in this page.
+       */
+      items: components["schemas"]["SecretDeploymentUsage"][];
+      /** @description Pagination metadata for the page. */
+      pagination: components["schemas"]["PaginationResponse"];
+      /**
+       * Total Count
+       * @description Number of workloads that import the secret, in all pages.
+       */
+      total_count: number;
     };
     /**
      * EnvironmentGroupManageAccessV1
@@ -1952,7 +2020,7 @@ export type components = {
     TeamRole: "TEAM_VIEWER" | "TEAM_MEMBER" | "TEAM_ADMIN";
     /**
      * TeamUserAccessRoleV1
-     * @description A catalog role assigned directly to a user for the entire team.
+     * @description A catalog role assigned directly to a user in a team.
      */
     TeamUserAccessRole: {
       /**
@@ -2000,7 +2068,7 @@ export type components = {
       direct_team_role: components["schemas"]["TeamRole"] | null;
       /**
        * Access Roles
-       * @description Catalog roles assigned directly to this user across the whole team. Assignments limited to specific resources or environments are omitted.
+       * @description Catalog roles assigned directly to this user in the team, including roles limited to specific resources or environments. To see what a role is limited to, use `GET /v1/users/{user_id}/access`.
        */
       access_roles?: components["schemas"]["TeamUserAccessRole"][];
       /** @description Team role that applies: the strongest of the direct team role and the user's directory groups' and assigned built-in team roles, or `ADMIN` for an organization admin. Temporary; may be removed once fine-grained access control is available. */
@@ -2867,6 +2935,18 @@ export type components = {
       | "INVOKE_ALL_ROUTES"
       | "NAMED_SERVICE_ACCOUNT";
     /**
+     * AuditLogCheckpointDeletionReasonV1
+     * @description What caused a checkpoint to be deleted.
+     * @enum {string}
+     */
+    AuditLogCheckpointDeletionReason: "TTL_EXPIRED";
+    /**
+     * AuditLogCheckpointTtlDefaultModeV1
+     * @description What an organization's checkpoints saved without a TTL get.
+     * @enum {string}
+     */
+    AuditLogCheckpointTtlDefaultMode: "PLATFORM_DEFAULT" | "CUSTOM" | "NEVER";
+    /**
      * AuditLogEntryV1
      * @description A single audit-log entry.
      */
@@ -2967,8 +3047,22 @@ export type components = {
         | components["schemas"]["AuditLogEventTrainingJobCreated"]
         | components["schemas"]["AuditLogEventTrainingJobStopped"]
         | components["schemas"]["AuditLogEventTrainingJobDeleted"]
+        | components["schemas"]["AuditLogEventTrainingJobUpdated"]
+        | components["schemas"]["AuditLogEventTrainingJobArtifactsDownloaded"]
+        | components["schemas"]["AuditLogEventTrainingJobInteractiveSessionStarted"]
         | components["schemas"]["AuditLogEventTrainingJobCheckpointTtlUpdated"]
         | components["schemas"]["AuditLogEventLoopsCheckpointTtlUpdated"]
+        | components["schemas"]["AuditLogEventTrainingJobCheckpointDeleted"]
+        | components["schemas"]["AuditLogEventLoopsCheckpointDeleted"]
+        | components["schemas"]["AuditLogEventTrainingJobCheckpointDeployed"]
+        | components["schemas"]["AuditLogEventLoopsCheckpointDeployed"]
+        | components["schemas"]["AuditLogEventLoopsRunCreated"]
+        | components["schemas"]["AuditLogEventLoopsRunDeactivated"]
+        | components["schemas"]["AuditLogEventLoopsSamplerCreated"]
+        | components["schemas"]["AuditLogEventLoopsSamplerDeactivated"]
+        | components["schemas"]["AuditLogEventLoopsRunRenamed"]
+        | components["schemas"]["AuditLogEventLoopsRunDeleted"]
+        | components["schemas"]["AuditLogEventTeamTrainingGpuCapacityUpdated"]
         | components["schemas"]["AuditLogEventOrganizationCheckpointTtlPolicyUpdated"]
         | components["schemas"]["AuditLogEventTelemetryExportCreated"]
         | components["schemas"]["AuditLogEventTelemetryExportUpdated"]
@@ -4221,6 +4315,95 @@ export type components = {
       new_team_roles: components["schemas"]["AuditLogEventDefaultRole"][];
     };
     /**
+     * AuditLogEventLoopsCheckpointDeletedV1
+     * @description A Loops checkpoint was deleted.
+     */
+    AuditLogEventLoopsCheckpointDeleted: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_CHECKPOINT_DELETED";
+      /**
+       * Loops Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      loops_checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run that saved the checkpoint.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * @description What caused it: the checkpoint's TTL expired, or its job, project, team or Loops run was deleted. Null when someone deleted the checkpoint directly; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogCheckpointDeletionReason"] | null;
+    };
+    /**
+     * AuditLogEventLoopsCheckpointDeployedV1
+     * @description A Loops checkpoint was deployed to a model.
+     */
+    AuditLogEventLoopsCheckpointDeployed: {
+      /**
+       * Model Id
+       * @description ID of the model the checkpoint was deployed to.
+       */
+      model_id: string;
+      /**
+       * Model Name
+       * @description Name of that model.
+       */
+      model_name: string;
+      /**
+       * Deployment Id
+       * @description ID of the model deployment serving the checkpoint.
+       */
+      deployment_id: string;
+      /**
+       * Deployment Name
+       * @description Name of that deployment.
+       */
+      deployment_name: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_CHECKPOINT_DEPLOYED";
+      /**
+       * Loops Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      loops_checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run that saved the checkpoint.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+    };
+    /**
      * AuditLogEventLoopsCheckpointTtlUpdatedV1
      * @description A Loops checkpoint's TTL was set or removed.
      */
@@ -4263,6 +4446,231 @@ export type components = {
        * @default null
        */
       loops_run_name: string | null;
+    };
+    /**
+     * AuditLogEventLoopsRunCreatedV1
+     * @description A Loops run was created.
+     */
+    AuditLogEventLoopsRunCreated: {
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * Base Model
+       * @description Base model the run trains.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the run has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_RUN_CREATED";
+    };
+    /**
+     * AuditLogEventLoopsRunDeactivatedV1
+     * @description A Loops run was deactivated.
+     */
+    AuditLogEventLoopsRunDeactivated: {
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * Base Model
+       * @description Base model the run trains.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the run has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_RUN_DEACTIVATED";
+      /**
+       * @description What caused it: idle, failed, failed to start, preempted, replaced by a newer run on the same deployment, or the serverless model it used was retired. Null when someone deactivated it directly or the cause isn't recorded; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogLoopsDeactivationReason"] | null;
+    };
+    /**
+     * AuditLogEventLoopsRunDeletedV1
+     * @description A Loops run was deleted, with its checkpoints that nothing still used.
+     */
+    AuditLogEventLoopsRunDeleted: {
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * Base Model
+       * @description Base model the run trains.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the run has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_RUN_DELETED";
+      /**
+       * Deleted Checkpoint Count
+       * @description How many of the run's checkpoints were deleted with it.
+       */
+      deleted_checkpoint_count: number;
+    };
+    /**
+     * AuditLogEventLoopsRunRenamedV1
+     * @description A Loops run was renamed.
+     */
+    AuditLogEventLoopsRunRenamed: {
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run.
+       */
+      loops_run_id: string;
+      /**
+       * Loops Run Name
+       * @description Name of the Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * Base Model
+       * @description Base model the run trains.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the run has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_RUN_RENAMED";
+      /**
+       * Previous Loops Run Name
+       * @description Name of the Loops run before the change.
+       * @default null
+       */
+      previous_loops_run_name: string | null;
+    };
+    /**
+     * AuditLogEventLoopsSamplerCreatedV1
+     * @description A Loops sampler was created.
+     */
+    AuditLogEventLoopsSamplerCreated: {
+      /**
+       * Loops Sampler Id
+       * @description ID of the Loops sampler.
+       */
+      loops_sampler_id: string;
+      /**
+       * Base Model
+       * @description Base model the sampler serves.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the sampler has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run it samples from; null if standalone.
+       * @default null
+       */
+      loops_run_id: string | null;
+      /**
+       * Loops Run Name
+       * @description Name of that Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_SAMPLER_CREATED";
+    };
+    /**
+     * AuditLogEventLoopsSamplerDeactivatedV1
+     * @description A Loops sampler was deactivated.
+     */
+    AuditLogEventLoopsSamplerDeactivated: {
+      /**
+       * Loops Sampler Id
+       * @description ID of the Loops sampler.
+       */
+      loops_sampler_id: string;
+      /**
+       * Base Model
+       * @description Base model the sampler serves.
+       */
+      base_model: string;
+      /**
+       * @description Dedicated or serverless, if the sampler has a scope.
+       * @default null
+       */
+      scope: components["schemas"]["AuditLogLoopsScope"] | null;
+      /**
+       * Loops Run Id
+       * @description ID of the Loops run it samples from; null if standalone.
+       * @default null
+       */
+      loops_run_id: string | null;
+      /**
+       * Loops Run Name
+       * @description Name of that Loops run, if it has one.
+       * @default null
+       */
+      loops_run_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "LOOPS_SAMPLER_DEACTIVATED";
+      /**
+       * @description What caused it: idle, failed, failed to start, preempted, replaced by a newer run on the same deployment, or the serverless model it used was retired. Null when someone deactivated it directly or the cause isn't recorded; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogLoopsDeactivationReason"] | null;
     };
     /**
      * AuditLogEventModelDeletedV1
@@ -4586,6 +4994,16 @@ export type components = {
       previous_allow_team_admins_to_manage_roles: boolean;
       /** New Allow Team Admins To Manage Roles */
       new_allow_team_admins_to_manage_roles: boolean;
+      /**
+       * Previous Everyone Can See Pricing
+       * @default true
+       */
+      previous_everyone_can_see_pricing: boolean;
+      /**
+       * New Everyone Can See Pricing
+       * @default true
+       */
+      new_everyone_can_see_pricing: boolean;
     };
     /**
      * AuditLogEventOrganizationApiKeySettingsUpdatedV1
@@ -4647,6 +5065,16 @@ export type components = {
        * @default null
        */
       previous_max_ttl_seconds: number | null;
+      /**
+       * @description What checkpoints saved without a TTL now get: the platform default, the custom `default_ttl_seconds`, or no expiry. Null when not recorded.
+       * @default null
+       */
+      default_ttl_mode: components["schemas"]["AuditLogCheckpointTtlDefaultMode"] | null;
+      /**
+       * @description Default mode before the change.
+       * @default null
+       */
+      previous_default_ttl_mode: components["schemas"]["AuditLogCheckpointTtlDefaultMode"] | null;
     };
     /**
      * AuditLogEventOrganizationDefaultRolesUpdatedV1
@@ -4756,6 +5184,11 @@ export type components = {
       provider: string;
       /** Secret Name */
       secret_name: string;
+      /**
+       * Auth Method
+       * @default null
+       */
+      auth_method: string | null;
     };
     /** AuditLogEventProviderConnectionDeletedV1 */
     AuditLogEventProviderConnectionDeleted: {
@@ -4770,6 +5203,11 @@ export type components = {
       provider: string;
       /** Secret Name */
       secret_name: string;
+      /**
+       * Auth Method
+       * @default null
+       */
+      auth_method: string | null;
     };
     /** AuditLogEventProviderConnectionUpdatedV1 */
     AuditLogEventProviderConnectionUpdated: {
@@ -4784,6 +5222,11 @@ export type components = {
       provider: string;
       /** Secret Name */
       secret_name: string;
+      /**
+       * Auth Method
+       * @default null
+       */
+      auth_method: string | null;
     };
     /**
      * AuditLogEventReplicaTerminatedV1
@@ -5160,6 +5603,44 @@ export type components = {
       new_cidrs: string[];
     };
     /**
+     * AuditLogEventTeamTrainingGpuCapacityUpdatedV1
+     * @description A team's limit on GPUs of one type for training jobs was set, changed or removed.
+     */
+    AuditLogEventTeamTrainingGpuCapacityUpdated: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TEAM_TRAINING_GPU_CAPACITY_UPDATED";
+      /**
+       * Team Id
+       * @description ID of the team.
+       */
+      team_id: string;
+      /**
+       * Team Name
+       * @description Name of the team.
+       */
+      team_name: string;
+      /**
+       * Gpu Type
+       * @description GPU type the limit applies to.
+       */
+      gpu_type: string;
+      /**
+       * Max Gpus
+       * @description Most GPUs of this type the team's training jobs can use at once after the change. Null if the team no longer has a limit of its own.
+       * @default null
+       */
+      max_gpus: number | null;
+      /**
+       * Previous Max Gpus
+       * @description The limit before the change. Null if there was none.
+       * @default null
+       */
+      previous_max_gpus: number | null;
+    };
+    /**
      * AuditLogEventTeamUpdatedV1
      * @description A team was updated.
      */
@@ -5249,6 +5730,147 @@ export type components = {
        * @description Scheme, host, and optional port after an endpoint change. Null for older events or when the endpoint did not change.
        */
       new_endpoint_origin: string | null;
+    };
+    /**
+     * AuditLogEventTrainingJobArtifactsDownloadedV1
+     * @description Download links were issued for a training job's uploaded files. The links are not kept.
+     */
+    AuditLogEventTrainingJobArtifactsDownloaded: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_ARTIFACTS_DOWNLOADED";
+    };
+    /**
+     * AuditLogEventTrainingJobCheckpointDeletedV1
+     * @description A training job checkpoint was deleted.
+     */
+    AuditLogEventTrainingJobCheckpointDeleted: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_CHECKPOINT_DELETED";
+      /**
+       * Training Job Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      training_job_checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job that saved the checkpoint.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description What caused it: the checkpoint's TTL expired, or its job, project, team or Loops run was deleted. Null when someone deleted the checkpoint directly; the actor says who.
+       * @default null
+       */
+      reason: components["schemas"]["AuditLogCheckpointDeletionReason"] | null;
+    };
+    /**
+     * AuditLogEventTrainingJobCheckpointDeployedV1
+     * @description A training job checkpoint was deployed to a model.
+     */
+    AuditLogEventTrainingJobCheckpointDeployed: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Model Id
+       * @description ID of the model the checkpoint was deployed to.
+       */
+      model_id: string;
+      /**
+       * Model Name
+       * @description Name of that model.
+       */
+      model_name: string;
+      /**
+       * Deployment Id
+       * @description ID of the model deployment serving the checkpoint.
+       */
+      deployment_id: string;
+      /**
+       * Deployment Name
+       * @description Name of that deployment.
+       */
+      deployment_name: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_CHECKPOINT_DEPLOYED";
+      /**
+       * Training Job Checkpoint Id
+       * @description ID of the checkpoint.
+       */
+      training_job_checkpoint_id: string;
+      /**
+       * Checkpoint Name
+       * @description Name of the checkpoint.
+       */
+      checkpoint_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job that saved the checkpoint.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
     };
     /**
      * AuditLogEventTrainingJobCheckpointTtlUpdatedV1
@@ -5372,6 +5994,66 @@ export type components = {
        * @default null
        */
       reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
+      /**
+       * Deleted Checkpoint Count
+       * @description How many checkpoints were deleted with the job. Empty on older entries.
+       * @default null
+       */
+      deleted_checkpoint_count: number | null;
+    };
+    /**
+     * AuditLogEventTrainingJobInteractiveSessionStartedV1
+     * @description Someone signed in to a VS Code or Cursor interactive session on a training job node.
+     *     Baseten records it when the node reports the sign-in, so the actor is Baseten; the person
+     *     signed in through auth_provider. SSH sign-ins don't produce this event.
+     */
+    AuditLogEventTrainingJobInteractiveSessionStarted: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_INTERACTIVE_SESSION_STARTED";
+      /**
+       * Interactive Session Id
+       * @description ID of the interactive session.
+       */
+      interactive_session_id: string;
+      /**
+       * Node Rank
+       * @description Which node of the job the session runs on, from 0.
+       */
+      node_rank: string;
+      /** @description How the session is reached. */
+      session_provider: components["schemas"]["V1InteractiveSessionProvider"];
+      /** @description Where the person signed in. */
+      auth_provider: components["schemas"]["V1InteractiveSessionAuthProvider"];
+      /**
+       * Expires At
+       * @description When the session ends, in ISO 8601. Empty if it has no timeout.
+       * @default null
+       */
+      expires_at: string | null;
     };
     /**
      * AuditLogEventTrainingJobStoppedV1
@@ -5409,6 +6091,67 @@ export type components = {
        * @default null
        */
       reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
+    };
+    /**
+     * AuditLogEventTrainingJobUpdatedV1
+     * @description A training job's name, queue priority or capacity type was changed. Each setting is
+     *     given after and before the change.
+     */
+    AuditLogEventTrainingJobUpdated: {
+      /**
+       * Training Project Id
+       * @description ID of the training project.
+       */
+      training_project_id: string;
+      /**
+       * Training Project Name
+       * @description Name of the training project.
+       */
+      training_project_name: string;
+      /**
+       * Training Job Id
+       * @description ID of the training job.
+       */
+      training_job_id: string;
+      /**
+       * Training Job Name
+       * @description Name of the training job, if it has one.
+       * @default null
+       */
+      training_job_name: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      event_type: "TRAINING_JOB_UPDATED";
+      /**
+       * Priority
+       * @description Queue priority after the change.
+       * @default null
+       */
+      priority: number | null;
+      /**
+       * Previous Priority
+       * @description Queue priority before the change.
+       * @default null
+       */
+      previous_priority: number | null;
+      /**
+       * @description Capacity type after the change.
+       * @default null
+       */
+      availability_model: components["schemas"]["AvailabilityModel"] | null;
+      /**
+       * @description Capacity type before the change.
+       * @default null
+       */
+      previous_availability_model: components["schemas"]["AvailabilityModel"] | null;
+      /**
+       * Previous Training Job Name
+       * @description Name of the training job before the change.
+       * @default null
+       */
+      previous_training_job_name: string | null;
     };
     /**
      * AuditLogEventTrainingProjectCreatedV1
@@ -5456,6 +6199,12 @@ export type components = {
        * @default null
        */
       reason: components["schemas"]["AuditLogTrainingLifecycleReason"] | null;
+      /**
+       * Deleted Checkpoint Count
+       * @description How many checkpoints were deleted with the project's jobs. Empty on older entries.
+       * @default null
+       */
+      deleted_checkpoint_count: number | null;
     };
     /**
      * AuditLogEventTrustRuleCreatedV1
@@ -5615,8 +6364,22 @@ export type components = {
       | "TRAINING_JOB_CREATED"
       | "TRAINING_JOB_STOPPED"
       | "TRAINING_JOB_DELETED"
+      | "TRAINING_JOB_UPDATED"
+      | "TRAINING_JOB_ARTIFACTS_DOWNLOADED"
+      | "TRAINING_JOB_INTERACTIVE_SESSION_STARTED"
       | "TRAINING_JOB_CHECKPOINT_TTL_UPDATED"
       | "LOOPS_CHECKPOINT_TTL_UPDATED"
+      | "TRAINING_JOB_CHECKPOINT_DELETED"
+      | "LOOPS_CHECKPOINT_DELETED"
+      | "TRAINING_JOB_CHECKPOINT_DEPLOYED"
+      | "LOOPS_CHECKPOINT_DEPLOYED"
+      | "LOOPS_RUN_CREATED"
+      | "LOOPS_RUN_DEACTIVATED"
+      | "LOOPS_SAMPLER_CREATED"
+      | "LOOPS_SAMPLER_DEACTIVATED"
+      | "LOOPS_RUN_RENAMED"
+      | "LOOPS_RUN_DELETED"
+      | "TEAM_TRAINING_GPU_CAPACITY_UPDATED"
       | "ORGANIZATION_CHECKPOINT_TTL_POLICY_UPDATED"
       | "TELEMETRY_EXPORT_CREATED"
       | "TELEMETRY_EXPORT_UPDATED"
@@ -6002,6 +6765,23 @@ export type components = {
       webhook_signing_secret_id: string;
     };
     /**
+     * AuditLogLoopsDeactivationReasonV1
+     * @description What caused a Loops run or sampler to be deactivated.
+     * @enum {string}
+     */
+    AuditLogLoopsDeactivationReason:
+      | "IDLE"
+      | "FAILED"
+      | "PREEMPTED"
+      | "REPLACED_BY_NEW_RUN"
+      | "MODEL_RETIRED";
+    /**
+     * AuditLogLoopsScopeV1
+     * @description Whether a Loops run or sampler runs on dedicated or serverless capacity.
+     * @enum {string}
+     */
+    AuditLogLoopsScope: "DEDICATED" | "SERVERLESS";
+    /**
      * AuditLogPromotionControlActionV1
      * @description User-initiated promotion control signal recorded on a promotion-control event.
      * @enum {string}
@@ -6028,6 +6808,12 @@ export type components = {
       | "PROJECT_DELETED"
       | "TEAM_DELETED"
       | "ORGANIZATION_DEACTIVATED";
+    /**
+     * AvailabilityModelV1
+     * @description Capacity a training job or Loops trainer runs on.
+     * @enum {string}
+     */
+    AvailabilityModel: "standard" | "spot";
     /**
      * ListAuditLogsResponseV1
      * @description A page of audit-log entries, newest first by default.
@@ -8958,12 +9744,6 @@ export type components = {
       /** @description The training project to upsert. */
       training_project: components["schemas"]["UpsertTrainingProject"];
     };
-    /**
-     * AvailabilityModelV1
-     * @description Capacity a training job or Loops trainer runs on.
-     * @enum {string}
-     */
-    AvailabilityModel: "standard" | "spot";
     /** TrainingBDNConfigResponseV1 */
     TrainingBDNConfigResponse: {
       /** Mounts */
@@ -11809,34 +12589,49 @@ export type components = {
       team_gpu_capacity: components["schemas"]["TeamTrainingGpuCapacityItem"];
     };
     /**
+     * TrainingCheckpointTtlDefaultModeV1
+     * @description What checkpoints saved without a TTL get.
+     * @enum {string}
+     */
+    TrainingCheckpointTtlDefaultMode: "PLATFORM_DEFAULT" | "CUSTOM" | "NEVER";
+    /**
      * TrainingCheckpointTtlPolicyV1
-     * @description The TTL new checkpoints get when saved without one, and the longest one they can be given.
+     * @description What new checkpoints saved without a TTL get, and the longest TTL they can be given.
      */
     TrainingCheckpointTtlPolicy: {
+      /** @description What training job and Loops checkpoints saved without a TTL get: `PLATFORM_DEFAULT` (`max_ttl_seconds` if set, otherwise `platform_default_ttl_seconds`), `CUSTOM` (`default_ttl_seconds`), or `NEVER` (kept until deleted). */
+      default_ttl_mode: components["schemas"]["TrainingCheckpointTtlDefaultMode"];
       /**
        * Default Ttl Seconds
-       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.
+       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Set only when `default_ttl_mode` is `CUSTOM`.
        */
       default_ttl_seconds: number | null;
       /**
        * Max Ttl Seconds
-       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.
+       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused, and `default_ttl_mode` can't be `NEVER`. Null means no limit.
        */
       max_ttl_seconds: number | null;
+      /**
+       * Platform Default Ttl Seconds
+       * @description TTL in seconds that Baseten gives checkpoints saved without one when the organization's mode is `PLATFORM_DEFAULT` and it has no maximum. Null means none: such checkpoints are kept.
+       */
+      platform_default_ttl_seconds: number | null;
     };
     /**
      * SetTrainingCheckpointTtlPolicyRequestV1
-     * @description A request to set the TTL new checkpoints get when saved without one, and the longest one.
+     * @description A request to set what new checkpoints saved without a TTL get, and the longest TTL.
      */
     SetTrainingCheckpointTtlPolicyRequest: {
+      /** @description What training job and Loops checkpoints saved without a TTL get: `PLATFORM_DEFAULT`, `CUSTOM` (`default_ttl_seconds`), or `NEVER`. Omitted means `CUSTOM` when `default_ttl_seconds` is set, otherwise `PLATFORM_DEFAULT`. */
+      default_ttl_mode?: components["schemas"]["TrainingCheckpointTtlDefaultMode"] | null;
       /**
        * Default Ttl Seconds
-       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Null means such checkpoints get `max_ttl_seconds`, or never expire when that's null too.
+       * @description Seconds from when a training job or Loops checkpoint is saved without a TTL until it expires and is deleted, from 3600 (1 hour) to 315360000 (10 years). Set only when `default_ttl_mode` is `CUSTOM`.
        */
       default_ttl_seconds: number | null;
       /**
        * Max Ttl Seconds
-       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused. Null means no limit.
+       * @description Longest TTL in seconds a training job or Loops checkpoint can be given, from 3600 (1 hour) to 315360000 (10 years), and no shorter than `default_ttl_seconds`. While set, a longer TTL or no TTL is refused, and `default_ttl_mode` can't be `NEVER`. Null means no limit.
        */
       max_ttl_seconds: number | null;
     };
@@ -14159,12 +14954,12 @@ export type components = {
       subject_name: string;
       /**
        * Assignments
-       * @description Every role held: assigned to the user or service account, or to a directory group it is in, or held through organization or team membership
+       * @description Roles in the visible scope, including direct assignments, directory group assignments and roles held through organization or team membership
        */
       assignments: components["schemas"]["AccessAssignment"][];
       /**
        * Permissions
-       * @description Every permission held, and where. Null until fine-grained authorization decides your organization's requests.
+       * @description Effective permissions in the visible scope. Null until fine-grained authorization decides your organization's requests.
        */
       permissions: components["schemas"]["EffectiveAccessPermission"][] | null;
     };
@@ -14222,6 +15017,12 @@ export type components = {
        */
       allow_service_account_api_keys: boolean;
       /**
+       * Everyone Can See Pricing
+       * @description Whether everyone, including API keys, can view organization pricing. Defaults to true. Null when access settings are unavailable to the caller.
+       * @default null
+       */
+      everyone_can_see_pricing: boolean | null;
+      /**
        * Allow Team Admins To Manage Roles
        * @description Whether team admins create, change, and delete their team's custom roles. When false, only organization admins do, and team admins still assign roles in their team. Null when custom roles aren't available to your organization, or you can't read its roles.
        * @default null
@@ -14243,6 +15044,11 @@ export type components = {
        * @description Whether new team and organization API keys can be created. Null is not accepted.
        */
       allow_service_account_api_keys?: boolean | null;
+      /**
+       * Everyone Can See Pricing
+       * @description Allow everyone, including API keys, to see pricing. When false, only organization roles with pricing.read grant access. Null is not accepted.
+       */
+      everyone_can_see_pricing?: boolean | null;
       /**
        * Allow Team Admins To Manage Roles
        * @description Whether team admins create, change, and delete their team's custom roles. Needs `access.role.write` for the organization. Null is not accepted.
@@ -16681,21 +17487,62 @@ export type components = {
        */
       team_id?: string | null;
     };
-    /** GridConnectionBedrockAccessKeysAuthV1 */
-    GridConnectionBedrockAccessKeysAuth: {
+    /** GridConnectionAccessKeysAuthV1 */
+    GridConnectionAccessKeysAuth: {
+      /**
+       * Secret Id
+       * @description Identifier of the team secret holding the credential.
+       */
+      secret_id: string;
+      /**
+       * Secret Name
+       * @description Name of the team secret holding the credential.
+       */
+      secret_name: string;
       /**
        * @description The secret holds the access keys of an IAM user, as the base64-encoded JSON object `{"AccessKeyId": "...", "SecretAccessKey": "..."}` (enum property replaced by openapi-typescript)
        * @enum {string}
        */
-      method: "access_keys";
+      method: "ACCESS_KEYS";
     };
-    /** GridConnectionBedrockApiKeyAuthV1 */
-    GridConnectionBedrockApiKeyAuth: {
+    /** GridConnectionAnthropicOidcAuthV1 */
+    GridConnectionAnthropicOidcAuth: {
       /**
-       * @description The secret holds a long-term Amazon Bedrock API key. (enum property replaced by openapi-typescript)
+       * @description Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored. (enum property replaced by openapi-typescript)
        * @enum {string}
        */
-      method: "api_key";
+      method: "OIDC";
+      /** @description What the provider has to trust for the connection to work. */
+      trust: components["schemas"]["GridConnectionOidcTrust"];
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description ID of the Anthropic organization.
+       */
+      organization_id: string;
+      /**
+       * Federation Rule Id
+       * @description ID of the Anthropic federation rule that trusts Baseten.
+       */
+      federation_rule_id: string;
+    };
+    /** GridConnectionApiKeyAuthV1 */
+    GridConnectionApiKeyAuth: {
+      /**
+       * Secret Id
+       * @description Identifier of the team secret holding the credential.
+       */
+      secret_id: string;
+      /**
+       * Secret Name
+       * @description Name of the team secret holding the credential.
+       */
+      secret_name: string;
+      /**
+       * @description The secret holds a provider API key. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      method: "API_KEY";
     };
     /** GridConnectionConfigAnthropicV1 */
     GridConnectionConfigAnthropic: {
@@ -16705,15 +17552,12 @@ export type components = {
        */
       provider: "ANTHROPIC";
       /**
-       * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
+       * Auth
+       * @description How the connection authenticates with Anthropic.
        */
-      secret_id: string;
-      /**
-       * Secret Name
-       * @description Name of the team secret holding the provider API key.
-       */
-      secret_name: string;
+      auth:
+        | components["schemas"]["GridConnectionApiKeyAuth"]
+        | components["schemas"]["GridConnectionAnthropicOidcAuth"];
     };
     /** GridConnectionConfigAzureV1 */
     GridConnectionConfigAzure: {
@@ -16723,20 +17567,12 @@ export type components = {
        */
       provider: "AZURE";
       /**
-       * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
-       */
-      secret_id: string;
-      /**
-       * Secret Name
-       * @description Name of the team secret holding the provider API key.
-       */
-      secret_name: string;
-      /**
        * Resource Name
        * @description Name of the Azure AI Foundry or Azure OpenAI resource.
        */
       resource_name: string;
+      /** @description How the connection authenticates with Microsoft Azure. */
+      auth: components["schemas"]["GridConnectionApiKeyAuth"];
     };
     /** GridConnectionConfigBedrockV1 */
     GridConnectionConfigBedrock: {
@@ -16746,27 +17582,17 @@ export type components = {
        */
       provider: "BEDROCK";
       /**
-       * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
-       */
-      secret_id: string;
-      /**
-       * Secret Name
-       * @description Name of the team secret holding the provider API key.
-       */
-      secret_name: string;
-      /**
        * Region
        * @description AWS Region of the Amazon Bedrock endpoint.
        */
       region: string;
       /**
        * Auth
-       * @description How the connection's secret authenticates with Amazon Bedrock.
+       * @description How the connection authenticates with Amazon Bedrock.
        */
       auth:
-        | components["schemas"]["GridConnectionBedrockApiKeyAuth"]
-        | components["schemas"]["GridConnectionBedrockAccessKeysAuth"];
+        | components["schemas"]["GridConnectionApiKeyAuth"]
+        | components["schemas"]["GridConnectionAccessKeysAuth"];
     };
     /** GridConnectionConfigOpenAIV1 */
     GridConnectionConfigOpenAI: {
@@ -16776,21 +17602,18 @@ export type components = {
        */
       provider: "OPENAI";
       /**
-       * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
-       */
-      secret_id: string;
-      /**
-       * Secret Name
-       * @description Name of the team secret holding the provider API key.
-       */
-      secret_name: string;
-      /**
        * Region
        * @description OpenAI region code for regional inference. Null or `all` denotes global inference.
        * @default null
        */
       region: string | null;
+      /**
+       * Auth
+       * @description How the connection authenticates with OpenAI.
+       */
+      auth:
+        | components["schemas"]["GridConnectionApiKeyAuth"]
+        | components["schemas"]["GridConnectionOpenAIOidcAuth"];
     };
     /** GridConnectionConfigVertexV1 */
     GridConnectionConfigVertex: {
@@ -16799,16 +17622,6 @@ export type components = {
        * @enum {string}
        */
       provider: "VERTEX";
-      /**
-       * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
-       */
-      secret_id: string;
-      /**
-       * Secret Name
-       * @description Name of the team secret holding the provider API key.
-       */
-      secret_name: string;
       /**
        * Project Id
        * @description Google Cloud project ID or number of a project with Vertex AI enabled.
@@ -16819,6 +17632,8 @@ export type components = {
        * @description Google Cloud region that serves the Vertex AI models, for example `us-central1`.
        */
       location: string;
+      /** @description How the connection authenticates with Google Vertex. */
+      auth: components["schemas"]["GridConnectionServiceAccountAuth"];
     };
     /** GridConnectionConfigXAIV1 */
     GridConnectionConfigXAI: {
@@ -16827,16 +17642,68 @@ export type components = {
        * @enum {string}
        */
       provider: "XAI";
+      /** @description How the connection authenticates with xAI. */
+      auth: components["schemas"]["GridConnectionApiKeyAuth"];
+    };
+    /**
+     * GridConnectionOidcTrustV1
+     * @description The claims in the tokens Baseten sends, which the provider has to be set up to trust.
+     */
+    GridConnectionOidcTrust: {
+      /**
+       * Issuer
+       * @description Issuer URL of Baseten's OpenID Connect tokens.
+       */
+      issuer: string;
+      /**
+       * Audience
+       * @description Audience of the tokens.
+       */
+      audience: string;
+      /**
+       * Subject
+       * @description Subject of the tokens. Match it exactly in the provider's trust settings.
+       */
+      subject: string;
+    };
+    /** GridConnectionOpenAIOidcAuthV1 */
+    GridConnectionOpenAIOidcAuth: {
+      /**
+       * @description Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      method: "OIDC";
+      /** @description What the provider has to trust for the connection to work. */
+      trust: components["schemas"]["GridConnectionOidcTrust"];
+      /**
+       * Identity Provider Id
+       * @description ID of the OpenAI workload identity provider that trusts Baseten.
+       */
+      identity_provider_id: string;
+      /**
+       * Service Account Id
+       * @description ID of the OpenAI service account that requests run as.
+       */
+      service_account_id: string;
+    };
+    /** GridConnectionServiceAccountAuthV1 */
+    GridConnectionServiceAccountAuth: {
       /**
        * Secret Id
-       * @description Identifier of the team secret holding the provider API key.
+       * @description Identifier of the team secret holding the credential.
        */
       secret_id: string;
       /**
        * Secret Name
-       * @description Name of the team secret holding the provider API key.
+       * @description Name of the team secret holding the credential.
        */
       secret_name: string;
+      /**
+       * Method
+       * @description The secret holds a base64-encoded Google Cloud service account JSON key.
+       * @constant
+       */
+      method: "SERVICE_ACCOUNT";
     };
     /** GridConnectionV1 */
     GridConnection: {
@@ -16857,7 +17724,7 @@ export type components = {
       team_name: string;
       /**
        * Config
-       * @description Provider the connection authenticates with, and the team secret holding its API key.
+       * @description Provider the connection authenticates with, and how it authenticates.
        */
       config:
         | components["schemas"]["GridConnectionConfigAnthropic"]
@@ -16889,21 +17756,54 @@ export type components = {
       /** @description Pagination metadata for the page. */
       pagination: components["schemas"]["PaginationResponse"];
     };
-    /** UpsertGridConnectionBedrockAccessKeysAuthV1 */
-    UpsertGridConnectionBedrockAccessKeysAuth: {
+    /** UpsertGridConnectionAccessKeysAuthV1 */
+    UpsertGridConnectionAccessKeysAuth: {
+      /**
+       * Secret Name
+       * @description Name of an existing secret, owned by the same team, that holds the credential.
+       * @example anthropic-key
+       */
+      secret_name: string;
       /**
        * @description The secret holds the access keys of an IAM user, as the base64-encoded JSON object `{"AccessKeyId": "...", "SecretAccessKey": "..."}` (enum property replaced by openapi-typescript)
        * @enum {string}
        */
-      method: "access_keys";
+      method: "ACCESS_KEYS";
     };
-    /** UpsertGridConnectionBedrockApiKeyAuthV1 */
-    UpsertGridConnectionBedrockApiKeyAuth: {
+    /** UpsertGridConnectionAnthropicOidcAuthV1 */
+    UpsertGridConnectionAnthropicOidcAuth: {
       /**
-       * @description The secret holds a long-term Amazon Bedrock API key. (enum property replaced by openapi-typescript)
+       * @description Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored. (enum property replaced by openapi-typescript)
        * @enum {string}
        */
-      method: "api_key";
+      method: "OIDC";
+      /**
+       * Organization Id
+       * Format: uuid
+       * @description ID of the Anthropic organization.
+       * @example 00000000-0000-4000-8000-000000000001
+       */
+      organization_id: string;
+      /**
+       * Federation Rule Id
+       * @description ID of the Anthropic federation rule that trusts Baseten. The rule's scope must be `workspace:inference`.
+       * @example fdrl_abc123
+       */
+      federation_rule_id: string;
+    };
+    /** UpsertGridConnectionApiKeyAuthV1 */
+    UpsertGridConnectionApiKeyAuth: {
+      /**
+       * Secret Name
+       * @description Name of an existing secret, owned by the same team, that holds the credential.
+       * @example anthropic-key
+       */
+      secret_name: string;
+      /**
+       * @description The secret holds a provider API key. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      method: "API_KEY";
     };
     /** UpsertGridConnectionConfigAnthropicV1 */
     UpsertGridConnectionConfigAnthropic: {
@@ -16913,11 +17813,12 @@ export type components = {
        */
       provider: "ANTHROPIC";
       /**
-       * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
-       * @example anthropic-key
+       * Auth
+       * @description How the connection authenticates with Anthropic.
        */
-      secret_name: string;
+      auth:
+        | components["schemas"]["UpsertGridConnectionApiKeyAuth"]
+        | components["schemas"]["UpsertGridConnectionAnthropicOidcAuth"];
     };
     /** UpsertGridConnectionConfigAzureV1 */
     UpsertGridConnectionConfigAzure: {
@@ -16927,17 +17828,13 @@ export type components = {
        */
       provider: "AZURE";
       /**
-       * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
-       * @example anthropic-key
-       */
-      secret_name: string;
-      /**
        * Resource Name
        * @description Name of the Azure AI Foundry or Azure OpenAI resource, the subdomain of `<resource_name>.openai.azure.com`.
        * @example my-foundry-resource
        */
       resource_name: string;
+      /** @description How the connection authenticates with Microsoft Azure. */
+      auth: components["schemas"]["UpsertGridConnectionApiKeyAuth"];
     };
     /** UpsertGridConnectionConfigBedrockV1 */
     UpsertGridConnectionConfigBedrock: {
@@ -16947,12 +17844,6 @@ export type components = {
        */
       provider: "BEDROCK";
       /**
-       * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
-       * @example anthropic-key
-       */
-      secret_name: string;
-      /**
        * Region
        * @description AWS Region of the Amazon Bedrock endpoint, for example `us-east-1`.
        * @example us-east-1
@@ -16960,11 +17851,11 @@ export type components = {
       region: string;
       /**
        * Auth
-       * @description How the connection's secret authenticates with Amazon Bedrock.
+       * @description How the connection authenticates with Amazon Bedrock.
        */
       auth:
-        | components["schemas"]["UpsertGridConnectionBedrockApiKeyAuth"]
-        | components["schemas"]["UpsertGridConnectionBedrockAccessKeysAuth"];
+        | components["schemas"]["UpsertGridConnectionApiKeyAuth"]
+        | components["schemas"]["UpsertGridConnectionAccessKeysAuth"];
     };
     /** UpsertGridConnectionConfigOpenAIV1 */
     UpsertGridConnectionConfigOpenAI: {
@@ -16974,17 +17865,18 @@ export type components = {
        */
       provider: "OPENAI";
       /**
-       * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
-       * @example anthropic-key
-       */
-      secret_name: string;
-      /**
        * Region
        * @description OpenAI region code for regional inference, for example `us`. Null or `all` uses global inference.
        * @example us
        */
       region?: string | null;
+      /**
+       * Auth
+       * @description How the connection authenticates with OpenAI.
+       */
+      auth:
+        | components["schemas"]["UpsertGridConnectionApiKeyAuth"]
+        | components["schemas"]["UpsertGridConnectionOpenAIOidcAuth"];
     };
     /** UpsertGridConnectionConfigVertexV1 */
     UpsertGridConnectionConfigVertex: {
@@ -16993,12 +17885,6 @@ export type components = {
        * @enum {string}
        */
       provider: "VERTEX";
-      /**
-       * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
-       * @example anthropic-key
-       */
-      secret_name: string;
       /**
        * Project Id
        * @description Google Cloud project ID or number of a project with Vertex AI enabled.
@@ -17011,6 +17897,8 @@ export type components = {
        * @example us-central1
        */
       location: string;
+      /** @description How the connection authenticates with Google Vertex. */
+      auth: components["schemas"]["UpsertGridConnectionServiceAccountAuth"];
     };
     /** UpsertGridConnectionConfigXAIV1 */
     UpsertGridConnectionConfigXAI: {
@@ -17019,12 +17907,43 @@ export type components = {
        * @enum {string}
        */
       provider: "XAI";
+      /** @description How the connection authenticates with xAI. */
+      auth: components["schemas"]["UpsertGridConnectionApiKeyAuth"];
+    };
+    /** UpsertGridConnectionOpenAIOidcAuthV1 */
+    UpsertGridConnectionOpenAIOidcAuth: {
+      /**
+       * @description Baseten exchanges short-lived OpenID Connect tokens, so no secret is stored. (enum property replaced by openapi-typescript)
+       * @enum {string}
+       */
+      method: "OIDC";
+      /**
+       * Identity Provider Id
+       * @description ID of the OpenAI workload identity provider that trusts Baseten.
+       * @example idp_abc123
+       */
+      identity_provider_id: string;
+      /**
+       * Service Account Id
+       * @description ID of the OpenAI service account that requests run as.
+       * @example svc_acct_abc123
+       */
+      service_account_id: string;
+    };
+    /** UpsertGridConnectionServiceAccountAuthV1 */
+    UpsertGridConnectionServiceAccountAuth: {
       /**
        * Secret Name
-       * @description Name of an existing secret, owned by the same team, that holds the provider API key.
+       * @description Name of an existing secret, owned by the same team, that holds the credential.
        * @example anthropic-key
        */
       secret_name: string;
+      /**
+       * Method
+       * @description The secret holds a base64-encoded Google Cloud service account JSON key.
+       * @constant
+       */
+      method: "SERVICE_ACCOUNT";
     };
     /** CreateGridConnectionRequestV1 */
     CreateGridConnectionRequest: {
@@ -17036,10 +17955,13 @@ export type components = {
       team_id?: string | null;
       /**
        * Config
-       * @description Provider the connection authenticates with, and the team secret holding its API key.
+       * @description Provider the connection authenticates with, and how it authenticates.
        * @example {
-       *       "provider": "ANTHROPIC",
-       *       "secret_name": "anthropic-key"
+       *       "auth": {
+       *         "method": "API_KEY",
+       *         "secret_name": "anthropic-key"
+       *       },
+       *       "provider": "ANTHROPIC"
        *     }
        */
       config:
@@ -17064,8 +17986,11 @@ export type components = {
        * Config
        * @description Complete new connection configuration, replacing the current one. The provider must match the connection and is immutable.
        * @example {
-       *       "provider": "ANTHROPIC",
-       *       "secret_name": "anthropic-key"
+       *       "auth": {
+       *         "method": "API_KEY",
+       *         "secret_name": "anthropic-key"
+       *       },
+       *       "provider": "ANTHROPIC"
        *     }
        */
       config:
@@ -18647,6 +19572,421 @@ export type components = {
       labels?: components["schemas"]["SandboxMetadataLabels"];
     };
     /**
+     * @description The new sandbox a fork creates. Everything not listed here is copied from the source sandbox.
+     * @example {
+     *       "name": "baseten-api-review-0916-fork",
+     *       "envs": [
+     *         {
+     *           "name": "NODE_ENV",
+     *           "secret": false,
+     *           "value": "staging"
+     *         }
+     *       ],
+     *       "labels": {
+     *         "env": "staging",
+     *         "project": "api-review"
+     *       },
+     *       "lifecycle": {
+     *         "expiration_policies": [
+     *           {
+     *             "action": "DELETE",
+     *             "type": "TTL_IDLE",
+     *             "value": "1h"
+     *           }
+     *         ]
+     *       }
+     *     }
+     */
+    ForkSandboxRequest: {
+      /**
+       * @description Unique name of the new sandbox. Must differ from the source sandbox's name. Names belonging to failed or terminated sandboxes can be reused; an active sandbox reserves its name.
+       * @example baseten-api-review-0916-fork
+       */
+      name: string;
+      /**
+       * @description Environment variables added on top of the source's. A variable the source already has takes this value in the fork; every other variable of the source is kept.
+       * @example [
+       *       {
+       *         "name": "NODE_ENV",
+       *         "secret": false,
+       *         "value": "staging"
+       *       }
+       *     ]
+       */
+      envs?: components["schemas"]["SandboxEnv"][];
+      /**
+       * @description Labels of the new sandbox. The source's labels are not copied.
+       * @example {
+       *       "env": "staging",
+       *       "project": "api-review"
+       *     }
+       */
+      labels?: components["schemas"]["SandboxMetadataLabels"];
+      /**
+       * @description Lifecycle of the new sandbox, replacing the source's. When omitted, the fork keeps the source's lifecycle.
+       * @example {
+       *       "expiration_policies": [
+       *         {
+       *           "action": "DELETE",
+       *           "type": "TTL_IDLE",
+       *           "value": "1h"
+       *         }
+       *       ]
+       *     }
+       */
+      lifecycle?: components["schemas"]["SandboxLifecycle"];
+    };
+    /**
+     * @description The snapshot to capture. Every field is optional.
+     * @example {
+     *       "name": "before-migration"
+     *     }
+     */
+    CreateSandboxSnapshotRequest: {
+      /**
+       * @description Name of the snapshot, unique among the snapshots of the sandbox. Lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most 63 characters. Defaults to the snapshot's id.
+       * @example before-migration
+       */
+      name?: string;
+    };
+    /**
+     * @description State of the snapshot. Only a READY snapshot can be forked.
+     * @example READY
+     * @enum {string}
+     */
+    SandboxSnapshotStatus: "READY" | "PENDING" | "FAILED";
+    /**
+     * @description A snapshot of a sandbox's memory and filesystem. It belongs to the team and outlives the sandbox it was taken from.
+     * @example {
+     *       "id": "6f1c2b9e-4d0a-4c47-9a53-2f7e1d8b3c10",
+     *       "name": "before-migration",
+     *       "sandbox_name": "baseten-api-review-0916",
+     *       "sandbox_deleted": false,
+     *       "status": "READY",
+     *       "region": "us-pdx-1",
+     *       "image": "baseten/base-image:latest",
+     *       "memory": 4096,
+     *       "created_at": "2026-09-16T22:02:11Z",
+     *       "created_by": "sandbox-automation"
+     *     }
+     */
+    SandboxSnapshot: {
+      /**
+       * @description Identifier of the snapshot, unique in the team. The snapshot routes address it by this id.
+       * @example 6f1c2b9e-4d0a-4c47-9a53-2f7e1d8b3c10
+       */
+      id: string;
+      /**
+       * @description Name of the snapshot, unique among the snapshots of its sandbox.
+       * @example before-migration
+       */
+      name: string;
+      /**
+       * @description Name of the sandbox the snapshot was taken from.
+       * @example baseten-api-review-0916
+       */
+      sandbox_name?: string;
+      /**
+       * @description Whether the sandbox the snapshot was taken from has since been deleted. The snapshot can still be forked.
+       * @example false
+       */
+      sandbox_deleted?: boolean;
+      status: components["schemas"]["SandboxSnapshotStatus"];
+      /**
+       * @description Region the snapshot is stored in. Sandboxes forked from it run there.
+       * @example us-pdx-1
+       */
+      region?: string;
+      /**
+       * @description Image the snapshot's sandbox ran.
+       * @example baseten/base-image:latest
+       */
+      image?: string;
+      /**
+       * @description Memory of the snapshot's sandbox, in MiB.
+       * @example 4096
+       */
+      memory?: number;
+      /**
+       * Format: date-time
+       * @description When the snapshot was taken.
+       * @example 2026-09-16T22:02:11Z
+       */
+      created_at?: string;
+      /**
+       * @description Who took the snapshot.
+       * @example sandbox-automation
+       */
+      created_by?: string;
+    };
+    /** @description One page of snapshots. */
+    ListSandboxSnapshotsResponse: {
+      /** @description Snapshots on this page. */
+      items: components["schemas"]["SandboxSnapshot"][];
+      pagination: components["schemas"]["SandboxApiPagination"];
+    };
+    /**
+     * @description The new sandbox a snapshot fork creates. Everything not listed here comes from the snapshot.
+     * @example {
+     *       "name": "api-review-forked",
+     *       "labels": {
+     *         "env": "staging"
+     *       }
+     *     }
+     */
+    ForkSandboxSnapshotRequest: {
+      /**
+       * @description Unique name of the new sandbox. Names belonging to failed or terminated sandboxes can be reused; an active sandbox reserves its name.
+       * @example api-review-forked
+       */
+      name: string;
+      /** @description Environment variables added on top of the snapshot sandbox's. A variable it already has takes this value; every other one is kept. */
+      envs?: components["schemas"]["SandboxEnv"][];
+      /** @description Labels of the new sandbox. The snapshot sandbox's labels are not copied. */
+      labels?: components["schemas"]["SandboxMetadataLabels"];
+      /** @description Lifecycle of the new sandbox. When omitted, the new sandbox keeps the lifecycle of the snapshot's sandbox while that sandbox exists, and the default lifecycle otherwise. */
+      lifecycle?: components["schemas"]["SandboxLifecycle"];
+    };
+    /**
+     * @description How the schedule fires. CRON repeats on a 5-field cron expression in UTC, AT runs once at an RFC 3339 time, SLEEP runs once after a duration from now and is stored as AT.
+     * @example CRON
+     * @enum {string}
+     */
+    SandboxScheduleType: "CRON" | "AT" | "SLEEP";
+    /** @description The command a schedule runs in the sandbox. */
+    SandboxScheduleInput: {
+      /**
+       * @description Shell command to run.
+       * @example python train.py --epochs 10
+       */
+      command: string;
+      /**
+       * @description Name of the process each run starts, suffixed with the run's id. Defaults to the schedule's id.
+       * @example training-job
+       */
+      name?: string;
+      /**
+       * @description Environment variables of the process, with unique names. Every value is treated as a secret whatever secret says; it is stored encrypted and returned as "****" with secret true. On update, a variable sent back with the value "****" keeps its stored value.
+       * @example [
+       *       {
+       *         "name": "EPOCHS",
+       *         "value": "10"
+       *       }
+       *     ]
+       */
+      envs?: components["schemas"]["SandboxEnv"][];
+      /**
+       * @description Working directory of the command.
+       * @example /app
+       */
+      working_dir?: string;
+      /**
+       * @description Keep the sandbox from going on standby while the process runs. Defaults to true.
+       * @example true
+       */
+      keep_alive?: boolean;
+      /**
+       * @description Process timeout in seconds. Defaults to 600; 0 means no timeout.
+       * @example 3600
+       */
+      timeout?: number;
+    };
+    /**
+     * @description The schedule to create.
+     * @example {
+     *       "type": "CRON",
+     *       "value": "0 8 * * 1-5",
+     *       "input": {
+     *         "command": "python train.py --epochs 10",
+     *         "name": "training-job",
+     *         "working_dir": "/app",
+     *         "timeout": 3600
+     *       }
+     *     }
+     */
+    CreateSandboxScheduleRequest: {
+      type: components["schemas"]["SandboxScheduleType"];
+      /**
+       * @description When the schedule fires. For CRON a 5-field cron expression in UTC (0 8 * * 1-5), for AT a future RFC 3339 time (2026-07-01T09:00:00Z), for SLEEP a duration (30m, 2h, 7d).
+       * @example 0 8 * * 1-5
+       */
+      value: string;
+      input: components["schemas"]["SandboxScheduleInput"];
+      /**
+       * @description How many past executions of this schedule are kept and listed. Once reached, recording a new run deletes the oldest. It does not limit how many times the schedule runs. Defaults to 100, which suits most schedules; raise it only to keep a longer history, up to the limit of 1000. Lowering it deletes the oldest runs beyond the new value.
+       * @example 100
+       */
+      max_executions_retained?: number;
+    };
+    /**
+     * @description Fields to change. Omitted fields remain unchanged.
+     * @example {
+     *       "value": "0 9 * * 1-5"
+     *     }
+     */
+    UpdateSandboxScheduleRequest: {
+      type?: components["schemas"]["SandboxScheduleType"];
+      /**
+       * @description When the schedule fires, in the format of type.
+       * @example 0 9 * * 1-5
+       */
+      value?: string;
+      input?: components["schemas"]["SandboxScheduleInput"];
+      /**
+       * @description How many past executions of this schedule are kept and listed. Once reached, recording a new run deletes the oldest. It does not limit how many times the schedule runs. Defaults to 100, which suits most schedules; raise it only to keep a longer history, up to the limit of 1000. Lowering it deletes the oldest runs beyond the new value.
+       * @example 100
+       */
+      max_executions_retained?: number;
+    };
+    /**
+     * @description A command that runs in a sandbox on a schedule.
+     * @example {
+     *       "id": "schedule-0",
+     *       "sandbox_name": "baseten-api-review-0916",
+     *       "type": "CRON",
+     *       "value": "0 8 * * 1-5",
+     *       "input": {
+     *         "command": "python train.py --epochs 10",
+     *         "name": "training-job",
+     *         "envs": [
+     *           {
+     *             "name": "API_TOKEN",
+     *             "value": "****",
+     *             "secret": true
+     *           }
+     *         ],
+     *         "working_dir": "/app",
+     *         "timeout": 3600
+     *       },
+     *       "max_executions_retained": 100,
+     *       "created_at": "2026-09-16T22:02:11Z",
+     *       "updated_at": "2026-09-18T09:30:00Z",
+     *       "created_by": "sandbox-automation",
+     *       "updated_by": "sandbox-automation"
+     *     }
+     */
+    SandboxSchedule: {
+      /**
+       * @description Identifier of the schedule, unique in its sandbox.
+       * @example schedule-0
+       */
+      id: string;
+      /**
+       * @description Name of the sandbox the schedule runs in.
+       * @example baseten-api-review-0916
+       */
+      sandbox_name: string;
+      type: components["schemas"]["SandboxScheduleType"];
+      /**
+       * @description When the schedule fires, in the format of type. A SLEEP schedule reads as AT with the time it resolved to.
+       * @example 0 8 * * 1-5
+       */
+      value: string;
+      input: components["schemas"]["SandboxScheduleInput"];
+      /**
+       * @description How many past executions of this schedule are kept and listed. It does not limit how many times the schedule runs. Requests accept at most 1000; a schedule set otherwise can read higher.
+       * @example 100
+       */
+      max_executions_retained?: number;
+      /**
+       * Format: date-time
+       * @description When the schedule was created.
+       * @example 2026-09-16T22:02:11Z
+       */
+      created_at?: string;
+      /**
+       * Format: date-time
+       * @description When the schedule was last created or changed.
+       * @example 2026-09-18T09:30:00Z
+       */
+      updated_at?: string;
+      /**
+       * @description Who created the schedule. Absent for schedules created before this field existed.
+       * @example sandbox-automation
+       */
+      created_by?: string;
+      /**
+       * @description Who last created or changed the schedule. Absent for schedules not changed since this field existed.
+       * @example sandbox-automation
+       */
+      updated_by?: string;
+    };
+    /** @description One page of schedules. */
+    ListSandboxSchedulesResponse: {
+      /** @description Schedules on this page. */
+      items: components["schemas"]["SandboxSchedule"][];
+      pagination: components["schemas"]["SandboxApiPagination"];
+    };
+    /**
+     * @description Whether the sandbox accepted the command. It does not report whether the command itself succeeded.
+     * @example SUCCEEDED
+     * @enum {string}
+     */
+    SandboxScheduleExecutionStatus: "SUCCEEDED" | "FAILED";
+    /**
+     * @description One run of a sandbox schedule.
+     * @example {
+     *       "id": "00000000000000000042",
+     *       "schedule_id": "schedule-0",
+     *       "sandbox_name": "baseten-api-review-0916",
+     *       "status": "SUCCEEDED",
+     *       "status_code": 200,
+     *       "executed_at": "2026-09-17T08:00:00Z",
+     *       "process_name": "training-job-42",
+     *       "timeout": 3600
+     *     }
+     */
+    SandboxScheduleExecution: {
+      /**
+       * @description Identifier of the run, unique in its schedule.
+       * @example 00000000000000000042
+       */
+      id: string;
+      /**
+       * @description Schedule the run belongs to.
+       * @example schedule-0
+       */
+      schedule_id: string;
+      /**
+       * @description Sandbox the command ran in.
+       * @example baseten-api-review-0916
+       */
+      sandbox_name: string;
+      status: components["schemas"]["SandboxScheduleExecutionStatus"];
+      /**
+       * @description HTTP status the sandbox answered when the command was submitted, 0 when it could not be reached.
+       * @example 200
+       */
+      status_code?: number;
+      /**
+       * Format: date-time
+       * @description When the command was submitted.
+       * @example 2026-09-17T08:00:00Z
+       */
+      executed_at?: string;
+      /**
+       * @description Name of the process the run started, to read its logs.
+       * @example training-job-42
+       */
+      process_name?: string;
+      /**
+       * @description Why the command was not accepted. Absent when it was.
+       * @example The sandbox did not accept the scheduled command (HTTP 404)
+       */
+      error?: string;
+      /**
+       * @description Process timeout of the run in seconds, 0 for none.
+       * @example 3600
+       */
+      timeout?: number;
+    };
+    /** @description One page of schedule executions. */
+    ListSandboxScheduleExecutionsResponse: {
+      /** @description Executions on this page. */
+      items: components["schemas"]["SandboxScheduleExecution"][];
+      pagination: components["schemas"]["SandboxApiPagination"];
+    };
+    /**
      * @description Sandbox resource with configuration and server-managed fields at the root. No metadata, spec, or runtime wrapper.
      * @example {
      *       "lifecycle": {
@@ -19636,6 +20976,18 @@ export type components = {
       /** @description Where the volumes are stored. Defaults to your organization's hosting when it has one, and is required when it has more than one. */
       hosting?: components["schemas"]["VolumeHosting"] | null;
     };
+    GetSecretsUsagesParams: {
+      /**
+       * Cursor
+       * @description Opaque cursor returned by a previous page. Omit to fetch the first page.
+       */
+      cursor?: string | null;
+      /**
+       * Limit
+       * @description Maximum number of items to return.
+       */
+      limit?: number;
+    };
     GetTeamsParams: {
       /**
        * Name
@@ -19656,7 +21008,7 @@ export type components = {
       limit?: number;
       /**
        * Direct Only
-       * @description When true, includes direct team memberships and unrestricted direct standard team role assignments in `access_roles`, leaving out users whose access comes only from a directory group or from being an organization admin
+       * @description When true, lists only users given a team role directly, through team membership or a standard team role assigned for the entire team. Leaves out users whose access comes only from a directory group or from being an organization admin
        */
       direct_only?: boolean;
     };
@@ -21109,6 +22461,109 @@ export type components = {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
       team_id?: string;
     };
+    ForkSandboxParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ArchiveSandboxParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    UnarchiveSandboxParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ListSandboxInstanceSnapshotsParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    CreateSandboxInstanceSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    DeleteSandboxInstanceSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    RestoreSandboxInstanceSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ListSandboxSnapshotsParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+      /**
+       * @description Opaque cursor from the previous page; omit for the first page.
+       * @example eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ
+       */
+      cursor?: string;
+      /**
+       * @description Maximum number of items to return.
+       * @example 20
+       */
+      limit?: number;
+    };
+    GetSandboxSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    DeleteSandboxSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ForkSandboxSnapshotParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ListSandboxSchedulesParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+      /**
+       * @description Opaque cursor from the previous page; omit for the first page.
+       * @example eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ
+       */
+      cursor?: string;
+      /**
+       * @description Maximum number of items to return.
+       * @example 20
+       */
+      limit?: number;
+    };
+    CreateSandboxScheduleParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    GetSandboxScheduleParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    UpdateSandboxScheduleParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    DeleteSandboxScheduleParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+    };
+    ListSandboxScheduleExecutionsParams: {
+      /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
+      team_id?: string;
+      /**
+       * @description Opaque cursor from the previous page; omit for the first page.
+       * @example eyJ2IjoxLCJsYXN0X2tleSI6ImJhc2V0ZW4tYXBpLXJldmlldy0wOTE2Iiwic29ydCI6ImRlc2MifQ
+       */
+      cursor?: string;
+      /**
+       * @description Maximum number of items to return.
+       * @example 20
+       */
+      limit?: number;
+      /**
+       * @description Return only the runs of this schedule. A schedule id with no runs, or no schedule, returns an empty list.
+       * @example schedule-0
+       */
+      schedule_id?: string;
+    };
     ListSandboxPreviewsParams: {
       /** @description Optional team ID. Must match X-Team-Id when both are supplied. If neither selector is supplied, defaults to the caller's only accessible team. Callers with multiple accessible teams must select a team. Requests without access to any team are forbidden. */
       team_id?: string;
@@ -21333,7 +22788,7 @@ export type components = {
         "application/json": unknown;
       };
     };
-    /** @description Missing or invalid authentication. Returns a JSON error with code, message, and optional details. */
+    /** @description Missing or invalid sandbox access token. Returns a JSON error with code, message, and optional details. An API key gets the example below, with details.error_code SANDBOX_ACCESS_TOKEN_REQUIRED. */
     SandboxError401: {
       headers: {
         [name: string]: unknown;
@@ -21342,9 +22797,19 @@ export type components = {
         /**
          * @example {
          *       "code": "UNAUTHORIZED",
-         *       "message": "Provide a valid authentication token in the Authorization header.",
+         *       "message": "Sandbox routes need a sandbox access token, not an API key. Create one with POST /v1/token and {\"scopes\": [\"sandboxes\"]}, then send it as Authorization: Bearer <token>.",
          *       "details": {
-         *         "header": "Authorization"
+         *         "error_code": "SANDBOX_ACCESS_TOKEN_REQUIRED",
+         *         "action": "Exchange the API key for a sandbox access token: POST /v1/token with the API key as Authorization: Bearer <API key> and the body {\"scopes\": [\"sandboxes\"]}. Resend this request with the token field of the response as Authorization: Bearer <token>. Tokens expire after two hours; create a new one then.",
+         *         "do_not": "Do not resend the API key, with the Bearer or the Api-Key scheme: sandbox routes refuse it every time.",
+         *         "docs_url": "https://docs.baseten.co/sandboxes/authentication",
+         *         "retryable": false,
+         *         "safe_to_retry_request": false,
+         *         "dispatch_state": "not_dispatched",
+         *         "status": 401,
+         *         "origin": "platform",
+         *         "timestamp": "2026-11-18T21:03:58.123Z",
+         *         "request_id": "4bf92f3577b34da6a3ce929d0e0e4736"
          *       }
          *     }
          */
@@ -21450,6 +22915,7 @@ export type components = {
     volume_version: string;
     volume_tag: string;
     secret_name: string;
+    secret_id: string;
     team_id: string;
     env_name: string;
     user_id: string;
@@ -21501,6 +22967,10 @@ export type components = {
     VolumeName: string;
     /** @description Drive name returned by creation. */
     DriveName: string;
+    /** @description Identifier of the snapshot. */
+    SnapshotId: string;
+    /** @description Identifier of the schedule in its sandbox. */
+    ScheduleId: string;
     /** @description Image repository name. */
     SandboxImageName: string;
     /** @description Image tag name. */
@@ -21514,6 +22984,9 @@ export type components = {
   headers: never;
   pathItems: never;
 };
+export type V1InteractiveSessionAuthProvider =
+  components["schemas"]["V1InteractiveSessionAuthProvider"];
+export type V1InteractiveSessionProvider = components["schemas"]["V1InteractiveSessionProvider"];
 export type DeploymentConfigOutputFormat = components["schemas"]["DeploymentConfigOutputFormat"];
 export type CheckpointSyncStatus = components["schemas"]["CheckpointSyncStatus"];
 export type AuthMethod = components["schemas"]["AuthMethod"];
@@ -21528,9 +23001,6 @@ export type GitInfo = components["schemas"]["GitInfo"];
 export type LoadCheckpointConfig = components["schemas"]["LoadCheckpointConfig"];
 export type LoopsCheckpointConfig = components["schemas"]["LoopsCheckpointConfig"];
 export type TrussUserEnv = components["schemas"]["TrussUserEnv"];
-export type V1InteractiveSessionAuthProvider =
-  components["schemas"]["V1InteractiveSessionAuthProvider"];
-export type V1InteractiveSessionProvider = components["schemas"]["V1InteractiveSessionProvider"];
 export type V1InteractiveSessionTrigger = components["schemas"]["V1InteractiveSessionTrigger"];
 export type CheckpointFile = components["schemas"]["CheckpointFile"];
 export type FileSummary = components["schemas"]["FileSummary"];
@@ -21606,6 +23076,9 @@ export type Secret = components["schemas"]["Secret"];
 export type Secrets = components["schemas"]["Secrets"];
 export type UpsertSecretRequest = components["schemas"]["UpsertSecretRequest"];
 export type SecretTombstone = components["schemas"]["SecretTombstone"];
+export type SecretDeploymentUsage = components["schemas"]["SecretDeploymentUsage"];
+export type SecretDeployment = components["schemas"]["SecretDeployment"];
+export type SecretUsages = components["schemas"]["SecretUsages"];
 export type EnvironmentGroupManageAccess = components["schemas"]["EnvironmentGroupManageAccess"];
 export type EnvironmentGroupUser = components["schemas"]["EnvironmentGroupUser"];
 export type EnvironmentGroup = components["schemas"]["EnvironmentGroup"];
@@ -21662,6 +23135,10 @@ export type AuditLogActor = components["schemas"]["AuditLogActor"];
 export type AuditLogApiKeyRevocationReason =
   components["schemas"]["AuditLogApiKeyRevocationReason"];
 export type AuditLogApiKeyType = components["schemas"]["AuditLogApiKeyType"];
+export type AuditLogCheckpointDeletionReason =
+  components["schemas"]["AuditLogCheckpointDeletionReason"];
+export type AuditLogCheckpointTtlDefaultMode =
+  components["schemas"]["AuditLogCheckpointTtlDefaultMode"];
 export type AuditLogEntry = components["schemas"]["AuditLogEntry"];
 export type AuditLogEventApiKeyCreated = components["schemas"]["AuditLogEventApiKeyCreated"];
 export type AuditLogEventApiKeyDeleted = components["schemas"]["AuditLogEventApiKeyDeleted"];
@@ -21752,8 +23229,21 @@ export type AuditLogEventInvitedUserTeamAssignment =
   components["schemas"]["AuditLogEventInvitedUserTeamAssignment"];
 export type AuditLogEventInvitedUserTeamRoleUpdated =
   components["schemas"]["AuditLogEventInvitedUserTeamRoleUpdated"];
+export type AuditLogEventLoopsCheckpointDeleted =
+  components["schemas"]["AuditLogEventLoopsCheckpointDeleted"];
+export type AuditLogEventLoopsCheckpointDeployed =
+  components["schemas"]["AuditLogEventLoopsCheckpointDeployed"];
 export type AuditLogEventLoopsCheckpointTtlUpdated =
   components["schemas"]["AuditLogEventLoopsCheckpointTtlUpdated"];
+export type AuditLogEventLoopsRunCreated = components["schemas"]["AuditLogEventLoopsRunCreated"];
+export type AuditLogEventLoopsRunDeactivated =
+  components["schemas"]["AuditLogEventLoopsRunDeactivated"];
+export type AuditLogEventLoopsRunDeleted = components["schemas"]["AuditLogEventLoopsRunDeleted"];
+export type AuditLogEventLoopsRunRenamed = components["schemas"]["AuditLogEventLoopsRunRenamed"];
+export type AuditLogEventLoopsSamplerCreated =
+  components["schemas"]["AuditLogEventLoopsSamplerCreated"];
+export type AuditLogEventLoopsSamplerDeactivated =
+  components["schemas"]["AuditLogEventLoopsSamplerDeactivated"];
 export type AuditLogEventModelDeleted = components["schemas"]["AuditLogEventModelDeleted"];
 export type AuditLogEventModelDeployed = components["schemas"]["AuditLogEventModelDeployed"];
 export type AuditLogEventModelDeploymentActivated =
@@ -21825,6 +23315,8 @@ export type AuditLogEventTeamCreated = components["schemas"]["AuditLogEventTeamC
 export type AuditLogEventTeamDeleted = components["schemas"]["AuditLogEventTeamDeleted"];
 export type AuditLogEventTeamIpAllowlistUpdated =
   components["schemas"]["AuditLogEventTeamIpAllowlistUpdated"];
+export type AuditLogEventTeamTrainingGpuCapacityUpdated =
+  components["schemas"]["AuditLogEventTeamTrainingGpuCapacityUpdated"];
 export type AuditLogEventTeamUpdated = components["schemas"]["AuditLogEventTeamUpdated"];
 export type AuditLogEventTelemetryExportCreated =
   components["schemas"]["AuditLogEventTelemetryExportCreated"];
@@ -21832,14 +23324,24 @@ export type AuditLogEventTelemetryExportDeleted =
   components["schemas"]["AuditLogEventTelemetryExportDeleted"];
 export type AuditLogEventTelemetryExportUpdated =
   components["schemas"]["AuditLogEventTelemetryExportUpdated"];
+export type AuditLogEventTrainingJobArtifactsDownloaded =
+  components["schemas"]["AuditLogEventTrainingJobArtifactsDownloaded"];
+export type AuditLogEventTrainingJobCheckpointDeleted =
+  components["schemas"]["AuditLogEventTrainingJobCheckpointDeleted"];
+export type AuditLogEventTrainingJobCheckpointDeployed =
+  components["schemas"]["AuditLogEventTrainingJobCheckpointDeployed"];
 export type AuditLogEventTrainingJobCheckpointTtlUpdated =
   components["schemas"]["AuditLogEventTrainingJobCheckpointTtlUpdated"];
 export type AuditLogEventTrainingJobCreated =
   components["schemas"]["AuditLogEventTrainingJobCreated"];
 export type AuditLogEventTrainingJobDeleted =
   components["schemas"]["AuditLogEventTrainingJobDeleted"];
+export type AuditLogEventTrainingJobInteractiveSessionStarted =
+  components["schemas"]["AuditLogEventTrainingJobInteractiveSessionStarted"];
 export type AuditLogEventTrainingJobStopped =
   components["schemas"]["AuditLogEventTrainingJobStopped"];
+export type AuditLogEventTrainingJobUpdated =
+  components["schemas"]["AuditLogEventTrainingJobUpdated"];
 export type AuditLogEventTrainingProjectCreated =
   components["schemas"]["AuditLogEventTrainingProjectCreated"];
 export type AuditLogEventTrainingProjectDeleted =
@@ -21875,11 +23377,15 @@ export type AuditLogEventWebhookSigningSecretDeleted =
   components["schemas"]["AuditLogEventWebhookSigningSecretDeleted"];
 export type AuditLogEventWebhookSigningSecretRotated =
   components["schemas"]["AuditLogEventWebhookSigningSecretRotated"];
+export type AuditLogLoopsDeactivationReason =
+  components["schemas"]["AuditLogLoopsDeactivationReason"];
+export type AuditLogLoopsScope = components["schemas"]["AuditLogLoopsScope"];
 export type AuditLogPromotionControlAction =
   components["schemas"]["AuditLogPromotionControlAction"];
 export type AuditLogSource = components["schemas"]["AuditLogSource"];
 export type AuditLogTrainingLifecycleReason =
   components["schemas"]["AuditLogTrainingLifecycleReason"];
+export type AvailabilityModel = components["schemas"]["AvailabilityModel"];
 export type ListAuditLogsResponse = components["schemas"]["ListAuditLogsResponse"];
 export type AuditLogEventTypeGroup = components["schemas"]["AuditLogEventTypeGroup"];
 export type AuditLogSortDirection = components["schemas"]["AuditLogSortDirection"];
@@ -22021,7 +23527,6 @@ export type UpdateChainletEnvironmentInstanceTypeResponse =
   components["schemas"]["UpdateChainletEnvironmentInstanceTypeResponse"];
 export type UpsertTrainingProject = components["schemas"]["UpsertTrainingProject"];
 export type UpsertTrainingProjectRequest = components["schemas"]["UpsertTrainingProjectRequest"];
-export type AvailabilityModel = components["schemas"]["AvailabilityModel"];
 export type TrainingBdnConfigResponse = components["schemas"]["TrainingBDNConfigResponse"];
 export type TrainingBdnMountResponse = components["schemas"]["TrainingBDNMountResponse"];
 export type TrainingJob = components["schemas"]["TrainingJob"];
@@ -22157,6 +23662,8 @@ export type PatchTeamTrainingGpuCapacityRequest =
   components["schemas"]["PatchTeamTrainingGpuCapacityRequest"];
 export type PatchTeamTrainingGpuCapacityResponse =
   components["schemas"]["PatchTeamTrainingGpuCapacityResponse"];
+export type TrainingCheckpointTtlDefaultMode =
+  components["schemas"]["TrainingCheckpointTtlDefaultMode"];
 export type TrainingCheckpointTtlPolicy = components["schemas"]["TrainingCheckpointTtlPolicy"];
 export type SetTrainingCheckpointTtlPolicyRequest =
   components["schemas"]["SetTrainingCheckpointTtlPolicyRequest"];
@@ -22376,22 +23883,28 @@ export type GridTeamUserSettings = components["schemas"]["GridTeamUserSettings"]
 export type GridTeamUserSettingsList = components["schemas"]["GridTeamUserSettingsList"];
 export type UpdateGridSpendLimitSetting = components["schemas"]["UpdateGridSpendLimitSetting"];
 export type UpdateGridUserSettingsRequest = components["schemas"]["UpdateGridUserSettingsRequest"];
-export type GridConnectionBedrockAccessKeysAuth =
-  components["schemas"]["GridConnectionBedrockAccessKeysAuth"];
-export type GridConnectionBedrockApiKeyAuth =
-  components["schemas"]["GridConnectionBedrockApiKeyAuth"];
+export type GridConnectionAccessKeysAuth = components["schemas"]["GridConnectionAccessKeysAuth"];
+export type GridConnectionAnthropicOidcAuth =
+  components["schemas"]["GridConnectionAnthropicOidcAuth"];
+export type GridConnectionApiKeyAuth = components["schemas"]["GridConnectionApiKeyAuth"];
 export type GridConnectionConfigAnthropic = components["schemas"]["GridConnectionConfigAnthropic"];
 export type GridConnectionConfigAzure = components["schemas"]["GridConnectionConfigAzure"];
 export type GridConnectionConfigBedrock = components["schemas"]["GridConnectionConfigBedrock"];
 export type GridConnectionConfigOpenAi = components["schemas"]["GridConnectionConfigOpenAI"];
 export type GridConnectionConfigVertex = components["schemas"]["GridConnectionConfigVertex"];
 export type GridConnectionConfigXai = components["schemas"]["GridConnectionConfigXAI"];
+export type GridConnectionOidcTrust = components["schemas"]["GridConnectionOidcTrust"];
+export type GridConnectionOpenAiOidcAuth = components["schemas"]["GridConnectionOpenAIOidcAuth"];
+export type GridConnectionServiceAccountAuth =
+  components["schemas"]["GridConnectionServiceAccountAuth"];
 export type GridConnection = components["schemas"]["GridConnection"];
 export type GridConnectionsResponse = components["schemas"]["GridConnectionsResponse"];
-export type UpsertGridConnectionBedrockAccessKeysAuth =
-  components["schemas"]["UpsertGridConnectionBedrockAccessKeysAuth"];
-export type UpsertGridConnectionBedrockApiKeyAuth =
-  components["schemas"]["UpsertGridConnectionBedrockApiKeyAuth"];
+export type UpsertGridConnectionAccessKeysAuth =
+  components["schemas"]["UpsertGridConnectionAccessKeysAuth"];
+export type UpsertGridConnectionAnthropicOidcAuth =
+  components["schemas"]["UpsertGridConnectionAnthropicOidcAuth"];
+export type UpsertGridConnectionApiKeyAuth =
+  components["schemas"]["UpsertGridConnectionApiKeyAuth"];
 export type UpsertGridConnectionConfigAnthropic =
   components["schemas"]["UpsertGridConnectionConfigAnthropic"];
 export type UpsertGridConnectionConfigAzure =
@@ -22403,6 +23916,10 @@ export type UpsertGridConnectionConfigOpenAi =
 export type UpsertGridConnectionConfigVertex =
   components["schemas"]["UpsertGridConnectionConfigVertex"];
 export type UpsertGridConnectionConfigXai = components["schemas"]["UpsertGridConnectionConfigXAI"];
+export type UpsertGridConnectionOpenAiOidcAuth =
+  components["schemas"]["UpsertGridConnectionOpenAIOidcAuth"];
+export type UpsertGridConnectionServiceAccountAuth =
+  components["schemas"]["UpsertGridConnectionServiceAccountAuth"];
 export type CreateGridConnectionRequest = components["schemas"]["CreateGridConnectionRequest"];
 export type GridConnectionTombstone = components["schemas"]["GridConnectionTombstone"];
 export type UpdateGridConnectionRequest = components["schemas"]["UpdateGridConnectionRequest"];
@@ -22471,6 +23988,23 @@ export type SandboxProxyTarget = components["schemas"]["SandboxProxyTarget"];
 export type SandboxConfiguration = components["schemas"]["SandboxConfiguration"];
 export type CreateSandboxRequest = components["schemas"]["CreateSandboxRequest"];
 export type UpdateSandboxRequest = components["schemas"]["UpdateSandboxRequest"];
+export type ForkSandboxRequest = components["schemas"]["ForkSandboxRequest"];
+export type CreateSandboxSnapshotRequest = components["schemas"]["CreateSandboxSnapshotRequest"];
+export type SandboxSnapshotStatus = components["schemas"]["SandboxSnapshotStatus"];
+export type SandboxSnapshot = components["schemas"]["SandboxSnapshot"];
+export type ListSandboxSnapshotsResponse = components["schemas"]["ListSandboxSnapshotsResponse"];
+export type ForkSandboxSnapshotRequest = components["schemas"]["ForkSandboxSnapshotRequest"];
+export type SandboxScheduleType = components["schemas"]["SandboxScheduleType"];
+export type SandboxScheduleInput = components["schemas"]["SandboxScheduleInput"];
+export type CreateSandboxScheduleRequest = components["schemas"]["CreateSandboxScheduleRequest"];
+export type UpdateSandboxScheduleRequest = components["schemas"]["UpdateSandboxScheduleRequest"];
+export type SandboxSchedule = components["schemas"]["SandboxSchedule"];
+export type ListSandboxSchedulesResponse = components["schemas"]["ListSandboxSchedulesResponse"];
+export type SandboxScheduleExecutionStatus =
+  components["schemas"]["SandboxScheduleExecutionStatus"];
+export type SandboxScheduleExecution = components["schemas"]["SandboxScheduleExecution"];
+export type ListSandboxScheduleExecutionsResponse =
+  components["schemas"]["ListSandboxScheduleExecutionsResponse"];
 export type Sandbox = components["schemas"]["Sandbox"];
 export type SandboxStatus = components["schemas"]["SandboxStatus"];
 export type SandboxApiPagination = components["schemas"]["SandboxApiPagination"];
@@ -22520,6 +24054,7 @@ export type GetVolumesVolumeNameParams = components["schemas"]["GetVolumesVolume
 export type GetVolumesVersionsParams = components["schemas"]["GetVolumesVersionsParams"];
 export type GetVolumesVersionsVolumeVersionParams =
   components["schemas"]["GetVolumesVersionsVolumeVersionParams"];
+export type GetSecretsUsagesParams = components["schemas"]["GetSecretsUsagesParams"];
 export type GetTeamsParams = components["schemas"]["GetTeamsParams"];
 export type GetTeamsUsersParams = components["schemas"]["GetTeamsUsersParams"];
 export type GetAuditLogsParams = components["schemas"]["GetAuditLogsParams"];
@@ -22608,6 +24143,28 @@ export type CreateSandboxParams = components["schemas"]["CreateSandboxParams"];
 export type GetSandboxParams = components["schemas"]["GetSandboxParams"];
 export type UpdateSandboxParams = components["schemas"]["UpdateSandboxParams"];
 export type DeleteSandboxParams = components["schemas"]["DeleteSandboxParams"];
+export type ForkSandboxParams = components["schemas"]["ForkSandboxParams"];
+export type ArchiveSandboxParams = components["schemas"]["ArchiveSandboxParams"];
+export type UnarchiveSandboxParams = components["schemas"]["UnarchiveSandboxParams"];
+export type ListSandboxInstanceSnapshotsParams =
+  components["schemas"]["ListSandboxInstanceSnapshotsParams"];
+export type CreateSandboxInstanceSnapshotParams =
+  components["schemas"]["CreateSandboxInstanceSnapshotParams"];
+export type DeleteSandboxInstanceSnapshotParams =
+  components["schemas"]["DeleteSandboxInstanceSnapshotParams"];
+export type RestoreSandboxInstanceSnapshotParams =
+  components["schemas"]["RestoreSandboxInstanceSnapshotParams"];
+export type ListSandboxSnapshotsParams = components["schemas"]["ListSandboxSnapshotsParams"];
+export type GetSandboxSnapshotParams = components["schemas"]["GetSandboxSnapshotParams"];
+export type DeleteSandboxSnapshotParams = components["schemas"]["DeleteSandboxSnapshotParams"];
+export type ForkSandboxSnapshotParams = components["schemas"]["ForkSandboxSnapshotParams"];
+export type ListSandboxSchedulesParams = components["schemas"]["ListSandboxSchedulesParams"];
+export type CreateSandboxScheduleParams = components["schemas"]["CreateSandboxScheduleParams"];
+export type GetSandboxScheduleParams = components["schemas"]["GetSandboxScheduleParams"];
+export type UpdateSandboxScheduleParams = components["schemas"]["UpdateSandboxScheduleParams"];
+export type DeleteSandboxScheduleParams = components["schemas"]["DeleteSandboxScheduleParams"];
+export type ListSandboxScheduleExecutionsParams =
+  components["schemas"]["ListSandboxScheduleExecutionsParams"];
 export type ListSandboxPreviewsParams = components["schemas"]["ListSandboxPreviewsParams"];
 export type CreateSandboxPreviewParams = components["schemas"]["CreateSandboxPreviewParams"];
 export type GetSandboxPreviewParams = components["schemas"]["GetSandboxPreviewParams"];
