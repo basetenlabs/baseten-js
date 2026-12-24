@@ -562,7 +562,9 @@ export class SandboxClient {
 
   /**
    * Archives a running sandbox: saves its filesystem and shuts it down,
-   * keeping its record and name. Archiving continues after this returns, so
+   * keeping its record and name. The archive holds the filesystem only, not
+   * memory or running processes, and files under `/tmp` are not kept.
+   * Archiving continues after this returns, so
    * the returned record shows it as ARCHIVING; check its status until it is
    * ARCHIVED.
    */

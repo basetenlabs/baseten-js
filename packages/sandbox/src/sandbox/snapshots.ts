@@ -73,8 +73,10 @@ export class SandboxSnapshots {
 
   /**
    * Lists the snapshots taken from the sandbox. A sandbox holds few enough
-   * that the server returns them all at once. A sandbox with no record under
-   * this name lists none.
+   * that the server returns them all at once. Fails with a 404
+   * {@link SandboxApiError} when the team has no sandbox under this name.
+   * Snapshots of a deleted sandbox leave this list; list them with
+   * {@link SandboxClient.snapshots} instead.
    */
   async *list(
     request: SandboxSnapshotListRequest = {},
