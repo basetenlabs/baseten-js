@@ -35,20 +35,31 @@ describe.runIf(e2eEnabled())("snapshots and forks", () => {
       const snapshotForkName = uniqueName();
       const snapshotName = `snap-${uniqueName()}`;
       console.log(`sandbox ${sourceName}, forks ${liveForkName} and ${snapshotForkName}`);
-      // Every sandbox name is registered before its create, so even a partial
-      // create is removed; snapshot ids are registered once known.
+      // Every name is registered before its create, so even a create whose
+      // response is lost is removed. Snapshots outlive their source, so they
+      // are deleted first, by name through the source. Every deletion is
+      // attempted even when another fails, so a failed one leaves no sandbox
+      // running.
       const sandboxNames: string[] = [];
-      const snapshotIds: string[] = [];
+      const snapshotNames: string[] = [];
+      let createdSource: Sandbox | undefined;
       onTestFinished(async () => {
         const ignoreNotFound = (err: unknown) => {
           if (!(err instanceof SandboxApiError && err.status === 404)) throw err;
         };
-        for (const id of snapshotIds) {
-          await client.snapshots.delete({ id }).catch(ignoreNotFound);
-        }
-        for (const name of sandboxNames) {
-          await client.delete({ name }).catch(ignoreNotFound);
-        }
+        const snapshotsOf = createdSource;
+        const results: PromiseSettledResult<unknown>[] = await Promise.allSettled(
+          snapshotsOf === undefined
+            ? []
+            : snapshotNames.map((id) => snapshotsOf.snapshots.delete({ id }).catch(ignoreNotFound)),
+        );
+        results.push(
+          ...(await Promise.allSettled(
+            sandboxNames.map((name) => client.delete({ name }).catch(ignoreNotFound)),
+          )),
+        );
+        const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+        if (errors.length > 0) throw new AggregateError(errors, "e2e cleanup failed");
       });
 
       sandboxNames.push(sourceName);
@@ -58,14 +69,15 @@ describe.runIf(e2eEnabled())("snapshots and forks", () => {
         labels: E2E_LABELS,
         callOptions: { signal },
       });
+      createdSource = source;
       await waitDeployed(client, sourceName);
       await source.fs.write({ path: FILE, content: "before" });
 
+      snapshotNames.push(snapshotName);
       const created = await source.snapshots.create({
         name: snapshotName,
         callOptions: { signal },
       });
-      snapshotIds.push(created.id);
       expect([created.name, created.sandboxName]).toEqual([snapshotName, sourceName]);
       expect(created.sandboxDeleted).toBe(false);
       expectWithinRun(started, created.createdAt);
