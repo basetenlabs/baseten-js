@@ -3,11 +3,13 @@ import type { ApiClient as ManagementApiClient } from "@basetenlabs/client/manag
 import type { ApiClient as SandboxApiClient } from "@basetenlabs/client/sandboxapi";
 import type { SandboxRetryOptions } from "../common";
 import { resolveRetryOptions } from "../retry";
-import { type SandboxContext, sandboxRequester } from "./context";
+import { type SandboxContext, type SandboxManagementContext, sandboxRequester } from "./context";
 import { SandboxDrives } from "./drives";
 import { SandboxFileSystem } from "./fs";
 import { SandboxPreviews } from "./previews";
 import { SandboxProcess } from "./process";
+import { SandboxSchedules } from "./schedules";
+import { SandboxSnapshots } from "./snapshots";
 
 /** @internal What a {@link SandboxClient} builds a {@link Sandbox} from. */
 export interface SandboxOptions {
@@ -35,19 +37,23 @@ export class Sandbox {
   readonly #name: string;
   readonly #url: string;
   readonly #context: SandboxContext;
-  readonly #managementApi: SandboxOptions["managementApi"];
-  readonly #teamId: string | undefined;
+  readonly #management: SandboxManagementContext;
   #fs?: SandboxFileSystem;
   #process?: SandboxProcess;
   #previews?: SandboxPreviews;
   #drives?: SandboxDrives;
+  #snapshots?: SandboxSnapshots;
+  #schedules?: SandboxSchedules;
 
   /** @internal Built by {@link SandboxClient}. */
   constructor(options: SandboxOptions) {
     this.#name = options.name;
     this.#url = options.url;
-    this.#managementApi = options.managementApi;
-    this.#teamId = options.teamId;
+    this.#management = {
+      sandboxName: options.name,
+      api: options.managementApi,
+      teamId: options.teamId,
+    };
     const { fetchWithAuth, headers } = options;
     const baseUrl = options.url.replace(/\/+$/, "");
     // An empty token leaves Authorization to fetchWithAuth.
@@ -104,11 +110,24 @@ export class Sandbox {
    * name.
    */
   get previews(): SandboxPreviews {
-    return (this.#previews ??= new SandboxPreviews({
-      sandboxName: this.#name,
-      api: this.#managementApi,
-      teamId: this.#teamId,
-    }));
+    return (this.#previews ??= new SandboxPreviews(this.#management));
+  }
+
+  /**
+   * Snapshots of the sandbox's memory and filesystem, to restore it in place
+   * or fork new sandboxes from. Every call fails on a sandbox from
+   * {@link SandboxClient.sandboxFromUrl}, which has no name.
+   */
+  get snapshots(): SandboxSnapshots {
+    return (this.#snapshots ??= new SandboxSnapshots(this.#management));
+  }
+
+  /**
+   * Commands the platform runs in the sandbox on a schedule. Every call fails
+   * on a sandbox from {@link SandboxClient.sandboxFromUrl}, which has no name.
+   */
+  get schedules(): SandboxSchedules {
+    return (this.#schedules ??= new SandboxSchedules(this.#management));
   }
 
   /** Drives mounted in the sandbox. */

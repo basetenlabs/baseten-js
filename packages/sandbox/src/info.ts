@@ -422,7 +422,10 @@ export function sandboxPortsFromApi(ports: ApiSandboxPort[] | undefined): Sandbo
   return (ports ?? []).map(({ target, name, protocol }) => ({ target, name, protocol }));
 }
 
-function sandboxEnvsFromApi(envs: ApiSandboxEnv[] | undefined): Record<string, SandboxEnvValue> {
+/** Converts environment variables from the control plane's form. */
+export function sandboxEnvsFromApi(
+  envs: ApiSandboxEnv[] | undefined,
+): Record<string, SandboxEnvValue> {
   const result: Record<string, SandboxEnvValue> = {};
   for (const env of envs ?? []) {
     if (env.name === undefined) continue;

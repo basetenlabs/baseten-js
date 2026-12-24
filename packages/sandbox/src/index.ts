@@ -2,13 +2,19 @@ export type { SandboxTokenProvider, SandboxTokenProviderContext } from "./auth";
 export {
   SandboxClient,
   SandboxCreateResult,
+  type SandboxArchiveRequest,
   type SandboxClientOptions,
   type SandboxCreateRequest,
   type SandboxDeleteRequest,
+  type SandboxForkRequest,
+  type SandboxForkRequestBase,
+  type SandboxForkSandboxRequest,
+  type SandboxForkSnapshotRequest,
   type SandboxFromUrlOptions,
   type SandboxGetInfoRequest,
   type SandboxGetRequest,
   type SandboxListRequest,
+  type SandboxUnarchiveRequest,
   type SandboxUpdateRequest,
 } from "./client";
 export type { CallOptions, SandboxRetryOptions } from "./common";
@@ -149,6 +155,36 @@ export {
   type SandboxProcessWriteStdinRequest,
 } from "./sandbox/process";
 export { Sandbox } from "./sandbox/sandbox";
+export {
+  SandboxSchedules,
+  type SandboxScheduleCreateRequest,
+  type SandboxScheduleDeleteRequest,
+  type SandboxScheduleExecutionInfo,
+  type SandboxScheduleExecutionStatus,
+  type SandboxScheduleGetInfoRequest,
+  type SandboxScheduleInfo,
+  type SandboxScheduleInput,
+  type SandboxScheduleListExecutionsRequest,
+  type SandboxScheduleListRequest,
+  type SandboxScheduleOtherTrigger,
+  type SandboxScheduleTrigger,
+  type SandboxScheduleUpdateRequest,
+} from "./sandbox/schedules";
+export {
+  SandboxSnapshots,
+  type SandboxSnapshotCreateRequest,
+  type SandboxSnapshotDeleteRequest,
+  type SandboxSnapshotListRequest,
+  type SandboxSnapshotRestoreRequest,
+} from "./sandbox/snapshots";
+export {
+  SnapshotClient,
+  type SnapshotDeleteRequest,
+  type SnapshotGetInfoRequest,
+  type SnapshotInfo,
+  type SnapshotListRequest,
+  type SnapshotStatus,
+} from "./snapshots";
 export {
   SANDBOX_WEBHOOK_SIGNATURE_HEADER,
   signProcessWebhookEvent,

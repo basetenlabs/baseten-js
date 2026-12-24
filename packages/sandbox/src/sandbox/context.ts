@@ -1,3 +1,4 @@
+import type { ApiClient as ManagementApiClient } from "@basetenlabs/client/managementapi";
 import {
   type ApiClient as SandboxApiClient,
   ResponseError as SandboxResponseError,
@@ -18,6 +19,33 @@ export interface SandboxContext {
    */
   request(path: string, init: RequestInit): Promise<Response>;
   retries: Required<SandboxRetryOptions>;
+}
+
+/**
+ * What a sandbox's control plane resources, such as its snapshots, use from
+ * the client that made the sandbox.
+ */
+export interface SandboxManagementContext {
+  /** Name of the sandbox, empty for one from {@link SandboxClient.sandboxFromUrl}. */
+  sandboxName: string;
+
+  /** The generated management client, sending the given signal on every request. */
+  api(signal: AbortSignal | undefined): ManagementApiClient;
+  teamId: string | undefined;
+}
+
+/**
+ * Returns the sandbox's name for a control plane call, throwing for a sandbox
+ * from {@link SandboxClient.sandboxFromUrl}, which has none. `what` names the
+ * resource in the error.
+ */
+export function requireSandboxName(context: SandboxManagementContext, what: string): string {
+  if (context.sandboxName === "") {
+    throw new Error(
+      `${what} need the sandbox's name, which a sandbox from sandboxFromUrl does not have; use SandboxClient.get`,
+    );
+  }
+  return context.sandboxName;
 }
 
 /** Builds {@link SandboxContext.request} from the fetch and headers of a sandbox. */

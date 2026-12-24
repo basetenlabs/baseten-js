@@ -1,5 +1,8 @@
 import { type Credentials, ManagementClient } from "@basetenlabs/client";
-import type { ApiClient as ManagementApiClient } from "@basetenlabs/client/managementapi";
+import type {
+  ForkSandboxRequest as ApiForkSandboxRequest,
+  ApiClient as ManagementApiClient,
+} from "@basetenlabs/client/managementapi";
 import { authenticatedFetch, type SandboxTokenProvider, TokenSource } from "./auth";
 import type { CallOptions, SandboxRetryOptions } from "./common";
 import { toSandboxApiError } from "./errors";
@@ -22,6 +25,7 @@ import {
   sandboxVolumesToApi,
 } from "./info";
 import { Sandbox, type SandboxOptions } from "./sandbox/sandbox";
+import { SnapshotClient } from "./snapshots";
 import { Transport } from "./transport";
 import { VolumeClient } from "./volumes";
 
@@ -169,12 +173,72 @@ export interface SandboxCreateRequest {
   callOptions?: CallOptions;
 }
 
+/** Fields of {@link SandboxForkRequest} for either source. */
+export interface SandboxForkRequestBase {
+  /**
+   * Unique name of the new sandbox. Names of failed or terminated sandboxes
+   * can be reused; an active sandbox reserves its name.
+   */
+  name: string;
+
+  /**
+   * Environment variables added on top of the source's, by name. A variable
+   * the source already has takes this value; every other one is kept.
+   */
+  envs?: Record<string, SandboxEnvValue>;
+
+  /** Labels of the new sandbox. The source's labels are not copied. */
+  labels?: Record<string, string>;
+
+  /**
+   * When the new sandbox is deleted automatically, replacing the source's.
+   * Unset keeps the source sandbox's lifecycle, or for a snapshot, its
+   * sandbox's lifecycle while that sandbox exists and the default otherwise.
+   */
+  lifecycle?: SandboxLifecycle;
+  callOptions?: CallOptions;
+}
+
+// Each variant sets the other source to never, so TypeScript rejects a
+// request with both. Those fields are hidden from the docs.
+/**
+ * Request for {@link SandboxClient.fork}, with exactly one source:
+ *
+ * - {@link SandboxForkSandboxRequest}: the current state of a running sandbox
+ * - {@link SandboxForkSnapshotRequest}: the state a snapshot holds
+ */
+export type SandboxForkRequest = SandboxForkSandboxRequest | SandboxForkSnapshotRequest;
+
+/** {@link SandboxForkRequest} that copies the current state of a running sandbox. */
+export interface SandboxForkSandboxRequest extends SandboxForkRequestBase {
+  /**
+   * Name of the running sandbox to copy. It keeps running unchanged. It must
+   * not mount a persistent volume, which stays attached to it.
+   */
+  sourceName: string;
+
+  /** @hidden */
+  snapshotId?: never;
+}
+
+/** {@link SandboxForkRequest} that starts from a snapshot. */
+export interface SandboxForkSnapshotRequest extends SandboxForkRequestBase {
+  /**
+   * Identifier of a `READY` snapshot. Several sandboxes can be forked from
+   * one snapshot at the same time.
+   */
+  snapshotId: string;
+
+  /** @hidden */
+  sourceName?: never;
+}
+
 /** A newly created sandbox, with its record as of creation. */
 export class SandboxCreateResult extends Sandbox {
   /** The sandbox as reported when creation returned. */
   readonly info: SandboxInfo;
 
-  /** @internal Returned by {@link SandboxClient.create}. */
+  /** @internal Returned by {@link SandboxClient.create} and {@link SandboxClient.fork}. */
   constructor(options: SandboxOptions, info: SandboxInfo) {
     super(options);
     this.info = info;
@@ -246,6 +310,18 @@ export interface SandboxDeleteRequest {
   callOptions?: CallOptions;
 }
 
+/** Request for {@link SandboxClient.archive}. */
+export interface SandboxArchiveRequest {
+  name: string;
+  callOptions?: CallOptions;
+}
+
+/** Request for {@link SandboxClient.unarchive}. */
+export interface SandboxUnarchiveRequest {
+  name: string;
+  callOptions?: CallOptions;
+}
+
 /**
  * Client for Baseten sandboxes: creating, finding, and deleting sandboxes,
  * and getting a {@link Sandbox} to work in one.
@@ -261,6 +337,7 @@ export class SandboxClient {
   #unsignaledApi!: ManagementApiClient;
   #images: ImageClient | undefined;
   #volumes: VolumeClient | undefined;
+  #snapshots: SnapshotClient | undefined;
 
   constructor(options: SandboxClientOptions) {
     this.#options = { ...options };
@@ -309,6 +386,15 @@ export class SandboxClient {
     return this.#volumes;
   }
 
+  /** Snapshots of sandboxes in the team, whichever sandbox they were taken from. */
+  get snapshots(): SnapshotClient {
+    this.#snapshots ??= new SnapshotClient({
+      api: (signal) => this.#api(signal),
+      teamId: this.#options.teamId,
+    });
+    return this.#snapshots;
+  }
+
   /**
    * Returns a client with the given options in place of this one's. It
    * shares this client's connections and cached token wherever the changed
@@ -347,6 +433,44 @@ export class SandboxClient {
           network: request.network === undefined ? undefined : sandboxNetworkToApi(request.network),
         },
       }),
+    );
+    const info = sandboxInfoFromApi(sandbox);
+    return new SandboxCreateResult(this.#sandboxOptionsFromInfo(info), info);
+  }
+
+  /**
+   * Creates a sandbox from the current state of a running sandbox, or from a
+   * snapshot, with its memory and filesystem. The new sandbox runs the
+   * image, memory, CPU, region, and ports of the source, or of the
+   * snapshot's sandbox. Check its status before using it.
+   */
+  async fork(request: SandboxForkRequest): Promise<SandboxCreateResult> {
+    const sources = (["sourceName", "snapshotId"] as const).filter(
+      (key) => request[key] !== undefined,
+    );
+    if (sources.length !== 1) {
+      throw new TypeError(
+        `a fork needs exactly one of sourceName or snapshotId, got ${sources.length === 0 ? "none" : sources.join(", ")}`,
+      );
+    }
+    const signal = request.callOptions?.signal;
+    const params = { team_id: this.#options.teamId };
+    const body: ApiForkSandboxRequest = {
+      name: request.name,
+      envs: request.envs === undefined ? undefined : sandboxEnvsToApi(request.envs),
+      labels: request.labels,
+      lifecycle:
+        request.lifecycle === undefined ? undefined : sandboxLifecycleToApi(request.lifecycle),
+    };
+    const { sourceName, snapshotId } = request;
+    const sandbox = await callControlPlane(() =>
+      sourceName !== undefined
+        ? this.#api(signal).forkSandbox({ sandbox_name: sourceName, params, request: body })
+        : this.#api(signal).forkSandboxSnapshot({
+            snapshot_id: snapshotId!,
+            params,
+            request: body,
+          }),
     );
     const info = sandboxInfoFromApi(sandbox);
     return new SandboxCreateResult(this.#sandboxOptionsFromInfo(info), info);
@@ -429,6 +553,40 @@ export class SandboxClient {
     const signal = request.callOptions?.signal;
     const sandbox = await callControlPlane(() =>
       this.#api(signal).deleteSandbox({
+        sandbox_name: request.name,
+        params: { team_id: this.#options.teamId },
+      }),
+    );
+    return sandboxInfoFromApi(sandbox);
+  }
+
+  /**
+   * Archives a running sandbox: saves its filesystem and shuts it down,
+   * keeping its record and name. Archiving continues after this returns, so
+   * the returned record shows it as ARCHIVING; check its status until it is
+   * ARCHIVED.
+   */
+  async archive(request: SandboxArchiveRequest): Promise<SandboxInfo> {
+    const signal = request.callOptions?.signal;
+    const sandbox = await callControlPlane(() =>
+      this.#api(signal).archiveSandbox({
+        sandbox_name: request.name,
+        params: { team_id: this.#options.teamId },
+      }),
+    );
+    return sandboxInfoFromApi(sandbox);
+  }
+
+  /**
+   * Brings an archived sandbox back with its filesystem, under the same name.
+   * The returned record shows it as UNARCHIVING; check its status until it is
+   * DEPLOYED with this client, whose key can write sandboxes: reading it is
+   * what moves it along.
+   */
+  async unarchive(request: SandboxUnarchiveRequest): Promise<SandboxInfo> {
+    const signal = request.callOptions?.signal;
+    const sandbox = await callControlPlane(() =>
+      this.#api(signal).unarchiveSandbox({
         sandbox_name: request.name,
         params: { team_id: this.#options.teamId },
       }),

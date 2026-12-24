@@ -5,6 +5,7 @@ import {
   SandboxApiError,
   SandboxClient,
   SandboxCreateResult,
+  type SandboxForkRequest,
   type SandboxInfo,
 } from "../src/index";
 
@@ -51,8 +52,9 @@ function fakeServer(route: (request: Recorded) => unknown): {
     requests.push(recorded);
     const routed = route(recorded);
     if (routed instanceof Response) return routed;
-    // The spec's success codes: create is 201 and delete is 202.
-    const status = { POST: 201, DELETE: 202 }[request.method] ?? 200;
+    // The spec's success codes: create is 201; delete, archive and unarchive are 202.
+    const accepted = request.method === "DELETE" || /\/(un)?archive$/.test(url.pathname);
+    const status = accepted ? 202 : request.method === "POST" ? 201 : 200;
     return Response.json(routed, { status });
   };
   return { fetch: fetchImpl as typeof fetch, requests, mints: () => mints, mintAuthorizations };
@@ -561,6 +563,89 @@ describe("SandboxClient", () => {
     expect(info.status).toBe("DELETING");
     expect(server.requests[0]!.method).toBe("DELETE");
     expect(server.requests[0]!.path).toBe("/v1/sandboxes/instances/sb-1");
+  });
+
+  it("archives and returns the record", async () => {
+    const server = fakeServer(() => apiSandbox("sb-1", { status: "ARCHIVING" }));
+    const client = new SandboxClient({ apiKey: "test-key", teamId: "team-1", fetch: server.fetch });
+    const info = await client.archive({ name: "sb-1" });
+    expect(info.status).toBe("ARCHIVING");
+    const [request] = server.requests;
+    expect(`${request!.method} ${request!.path}`).toBe("POST /v1/sandboxes/instances/sb-1/archive");
+    expect(request!.query.get("team_id")).toBe("team-1");
+    expect(request!.body).toBeUndefined();
+  });
+
+  it("unarchives and returns the record", async () => {
+    const server = fakeServer(() => apiSandbox("sb-1", { status: "UNARCHIVING" }));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const info = await client.unarchive({ name: "sb-1" });
+    expect(info.status).toBe("UNARCHIVING");
+    expect(`${server.requests[0]!.method} ${server.requests[0]!.path}`).toBe(
+      "POST /v1/sandboxes/instances/sb-1/unarchive",
+    );
+  });
+
+  it("forks a sandbox, sending only set fields, and returns the new sandbox", async () => {
+    const server = fakeServer(() => apiSandbox("sb-fork", { status: "DEPLOYING" }));
+    const client = new SandboxClient({ apiKey: "test-key", teamId: "team-1", fetch: server.fetch });
+    const forked = await client.fork({ sourceName: "sb-1", name: "sb-fork" });
+    expect(forked).toBeInstanceOf(SandboxCreateResult);
+    expect([forked.name, forked.url]).toEqual(["sb-fork", "https://sbx-sb-fork.b10.run"]);
+    expect(forked.info.status).toBe("DEPLOYING");
+    const [request] = server.requests;
+    expect(`${request!.method} ${request!.path}`).toBe("POST /v1/sandboxes/instances/sb-1/fork");
+    expect(request!.query.get("team_id")).toBe("team-1");
+    expect(request!.body).toEqual({ name: "sb-fork" });
+  });
+
+  it("forks a snapshot with every field mapped", async () => {
+    const server = fakeServer(() => apiSandbox("sb-fork"));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const forked = await client.fork({
+      snapshotId: "6f1c2b9e",
+      name: "sb-fork",
+      envs: { PLAIN: { value: "a", secret: false } },
+      labels: {},
+      lifecycle: { expirationPolicies: [{ type: "TTL_IDLE", afterMs: 3_600_000 }] },
+    });
+    expect(forked.name).toBe("sb-fork");
+    const [request] = server.requests;
+    expect(`${request!.method} ${request!.path}`).toBe(
+      "POST /v1/sandboxes/snapshots/6f1c2b9e/fork",
+    );
+    expect(request!.body).toEqual({
+      name: "sb-fork",
+      envs: [{ name: "PLAIN", value: "a", secret: false }],
+      labels: {},
+      lifecycle: {
+        expiration_policies: [{ type: "TTL_IDLE", action: "DELETE", value: "3600000ms" }],
+      },
+    });
+  });
+
+  it("rejects a fork without exactly one source, before any call", async () => {
+    const server = fakeServer(() => apiSandbox("sb-fork"));
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    // Casts stand in for callers the type checker does not see.
+    const none = { name: "sb-fork" } as SandboxForkRequest;
+    const both = { name: "sb-fork", sourceName: "sb-1", snapshotId: "s1" } as never;
+    await expect(client.fork(none)).rejects.toThrow("exactly one of sourceName or snapshotId");
+    await expect(client.fork(both)).rejects.toThrow("got sourceName, snapshotId");
+    expect(server.requests).toEqual([]);
+  });
+
+  it("fails a fork the server rejects", async () => {
+    const server = fakeServer(() =>
+      Response.json(
+        { code: "RESOURCE_IN_USE", message: "mounts a volume", details: {} },
+        { status: 409 },
+      ),
+    );
+    const client = new SandboxClient({ apiKey: "test-key", fetch: server.fetch });
+    const err = await client.fork({ sourceName: "sb-1", name: "sb-fork" }).catch((e) => e);
+    expect(err).toBeInstanceOf(SandboxApiError);
+    expect((err as SandboxApiError).status).toBe(409);
   });
 
   it("shares the cached token with a clone in another team", async () => {
